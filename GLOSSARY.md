@@ -56,6 +56,10 @@ _Avoid_: bath, wash-up
 Being naked where others can see the Character; an offense the police may arrest or fine the Character for.
 _Avoid_: indecent exposure, nudity charge
 
+**Shift**:
+One work session for a job, performed at most once per day; pay scales with the quality of the performance.
+_Avoid_: work stint, labour
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
