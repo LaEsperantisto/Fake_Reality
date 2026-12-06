@@ -48,6 +48,10 @@ _Avoid_: inventory, skin, outfit
 A player-controlled switch that permits the nude Wardrobe state and explicit scenes; with it off the Character stays dressed and scenes stay non-explicit.
 _Avoid_: nudity option, adult mode
 
+**Shower**:
+A washing that restores the Character's Hygiene; its description is explicit only while the Nudity setting is on, and non-explicit while it is off.
+_Avoid_: bath, wash-up
+
 **Public indecency**:
 Being naked where others can see the Character; an offense the police may arrest or fine the Character for.
 _Avoid_: indecent exposure, nudity charge
