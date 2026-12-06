@@ -52,6 +52,14 @@ _Avoid_: indecent exposure, nudity charge
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
 
+**Bias Model**:
+The society's uneven treatment of the Character by race and sex: the same action lands with different consequences. One source of truth every system consults; never per-system ad-hoc bias.
+_Avoid_: difficulty, bias settings
+
+**Police Stop**:
+A chance encounter with police on the street, ending in a fine or escalating to arrest. Its likelihood follows the **Bias Model**.
+_Avoid_: traffic stop, run-in
+
 ## Relationships
 
 - The **World Clock** schedules **Life Events** for a **Character**
@@ -63,3 +71,5 @@ _Avoid_: stat, meter, requirement
 - A **Character** owns one **Wardrobe**
 - Committing **public indecency** can lead to arrest, which is a **Major Event**
 - Neglecting a **Need** can trigger a health crisis, which is a **Major Event**
+- The **Bias Model** makes the same action land differently for a **Character** by race and sex
+- A **Police Stop** ends in a fine or escalates to a **Major Event**
