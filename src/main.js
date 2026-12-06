@@ -14,7 +14,7 @@ import * as THREE from "three";
 
 import { createClock, start as startClock, stop as stopClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate } from "./clock.js";
 import { createCharacter, ageYearsOf, RACE_SKIN, addMoney, adjustStat } from "./character.js";
-import { createNeeds, updateNeeds } from "./needs.js";
+import { createNeeds, updateNeeds, NEED_KEYS } from "./needs.js";
 import { createSchedule, seedLifeEvents, scheduleEvent, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
 import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
@@ -23,6 +23,7 @@ import { generateNpcs, npcPositionAt } from "./npcs.js";
 import { createSocial, relation, talk, bondStage } from "./social.js";
 import { dailyStopRoll } from "./society.js";
 import { createMenu } from "./menu.js";
+import { createHud } from "./hud.js";
 
 const params = new URLSearchParams(location.search);
 const seed = Number.parseInt(params.get("seed") ?? "12345", 10) || 12345;
@@ -30,7 +31,7 @@ const sex = params.get("sex") === "male" ? "male" : "female";
 const race = params.get("race") ?? "white";
 
 const canvas = document.getElementById("game");
-const debug = document.getElementById("debug");
+const hud = createHud(NEED_KEYS);
 
 const renderer = createRenderer(canvas);
 const scene = createScene();
@@ -94,6 +95,7 @@ const TALK_RADIUS = 2.5;
 let nearNpc = null;
 let dialogNpc = null;
 let proxTimer = 0;
+let hudTimer = 1; // force a first HUD paint on the opening frame
 
 function dayIndex() {
   return Math.floor(clock.gameTime / 86400000);
@@ -266,12 +268,11 @@ function frame(now) {
   if (!dialogNpc && !uiOpen) controls.update(dt);
   renderer.render(scene, camera);
 
-  debug.textContent = [
-    `date  ${gameDate(clock).toISOString().slice(0, 10)}`,
-    `age   ${ageYearsOf(character, clock).toFixed(2)}`,
-    `autopilot ${clock.autopilot ? "ON" : "off"} (P to toggle)`,
-    `pos   ${controls.position.x.toFixed(1)}, ${controls.position.z.toFixed(1)}`,
-  ].join("\n");
+  hudTimer += dt;
+  if (hudTimer > 0.2) {
+    hudTimer = 0;
+    hud.update({ clock, character, needs, age: ageYearsOf(character, clock) });
+  }
 
   requestAnimationFrame(frame);
 }
