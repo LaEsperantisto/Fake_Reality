@@ -43,16 +43,23 @@ function doorOf(b) {
   return { x: b.x + b.w / 2, z: b.z + b.d + 1.5 };
 }
 
-// Nearest horizontal road centre for a z coordinate.
-function roadZ(z, city) {
-  return Math.round(z / city.pitch) * city.pitch - city.road / 2;
+// Centre of the horizontal road strip south of the block row holding z.
+function roadSouth(z, city) {
+  return Math.floor(z / city.pitch) * city.pitch + city.pitch - city.road / 2;
 }
 
-// Door -> road -> road -> road -> door: stays on road lines.
+// Centre of the vertical road strip of the block column holding x.
+function roadEast(x, city) {
+  return Math.floor(x / city.pitch) * city.pitch + city.pitch - city.road / 2;
+}
+
+// Door -> sidewalk -> road -> vertical road -> road -> sidewalk -> door:
+// every leg runs along a road strip, so NPCs never cross a building.
 function pathPoints(a, b, city) {
-  const za = roadZ(a.z, city);
-  const zb = roadZ(b.z, city);
-  const pts = [a, { x: a.x, z: za }, { x: b.x, z: za }, { x: b.x, z: zb }, b];
+  const ra = roadSouth(a.z, city);
+  const rb = roadSouth(b.z, city);
+  const vx = roadEast(b.x, city);
+  const pts = [a, { x: a.x, z: ra }, { x: vx, z: ra }, { x: vx, z: rb }, { x: b.x, z: rb }, b];
   const clean = [pts[0]];
   for (const p of pts.slice(1)) {
     const last = clean[clean.length - 1];
