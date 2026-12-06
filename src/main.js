@@ -26,6 +26,7 @@ import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
 import { createWardrobe, equipItem, isNude } from "./wardrobe.js";
 import { createStore } from "./store.js";
+import { createShower } from "./shower.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -54,6 +55,9 @@ let worldSeed = 12345;
 let store = null;
 let storePos = null;
 let inStoreZone = false;
+let shower = null;
+let showerPos = null;
+let inShowerZone = false;
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -111,6 +115,12 @@ async function bootWorld({ sex, race, seed }) {
     wardrobe,
     nudityAllowed: () => settings.nudity,
   });
+  showerPos = { x: start, z: start + city.pitch };
+  shower = createShower({
+    needs,
+    getSex: () => character.sex,
+    isExplicit: () => settings.nudity,
+  });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
@@ -121,7 +131,7 @@ async function bootWorld({ sex, race, seed }) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store };
+  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower };
   booted = true;
 }
 
@@ -226,11 +236,17 @@ function scanProximity() {
   inStoreZone =
     storePos !== null &&
     Math.hypot(storePos.x - controls.position.x, storePos.z - controls.position.z) < 3;
+  inShowerZone =
+    showerPos !== null &&
+    Math.hypot(showerPos.x - controls.position.x, showerPos.z - controls.position.z) < 3;
   if (nearNpc) {
     hintEl.textContent = `E — talk to ${nearNpc.name}`;
     hintEl.style.display = "block";
   } else if (inStoreZone) {
     hintEl.textContent = "E — enter clothing store";
+    hintEl.style.display = "block";
+  } else if (inShowerZone) {
+    hintEl.textContent = "E — shower";
     hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
@@ -250,7 +266,9 @@ document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
-    if (store.isOpen()) {
+    if (shower.isOpen()) {
+      shower.close();
+    } else if (store.isOpen()) {
       store.close();
     } else if (menu.isOpen()) {
       if (menu.mode() === "pause") resume();
@@ -265,10 +283,12 @@ window.addEventListener("keydown", (e) => {
   if (menu.isOpen() || !booted) return;
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
   if (e.code === "KeyE") {
-    if (store.isOpen()) store.close();
+    if (shower.isOpen()) shower.close();
+    else if (store.isOpen()) store.close();
     else if (dialogNpc) closeDialog();
     else if (nearNpc) openDialog(nearNpc);
     else if (inStoreZone) store.open();
+    else if (inShowerZone) shower.open();
   }
 });
 
@@ -339,7 +359,8 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (booted && !dialogNpc && !uiOpen && !store.isOpen()) controls.update(dt);
+  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen())
+    controls.update(dt);
   renderer.render(scene, camera);
 
   if (booted) {

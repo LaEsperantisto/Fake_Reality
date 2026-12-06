@@ -123,7 +123,8 @@
         cursor: pointer;
       }
       #menu,
-      #store {
+      #store,
+      #shower {
         position: fixed;
         inset: 0;
         display: flex;
@@ -133,11 +134,13 @@
         z-index: 10;
       }
       #menu[hidden],
-      #store[hidden] {
+      #store[hidden],
+      #shower[hidden] {
         display: none;
       }
       #menu .panel,
-      #store .panel {
+      #store .panel,
+      #shower .panel {
         color: #fff;
         font: 14px monospace;
         background: #111;
@@ -147,13 +150,15 @@
         min-width: 280px;
       }
       #menu h1,
-      #store h1 {
+      #store h1,
+      #shower h1 {
         font: 20px monospace;
         margin: 0 0 16px;
         letter-spacing: 2px;
       }
       #menu button,
-      #store button {
+      #store button,
+      #shower button {
         display: block;
         width: 100%;
         font: 14px monospace;
@@ -166,7 +171,8 @@
         cursor: pointer;
       }
       #menu button:hover,
-      #store button:hover {
+      #store button:hover,
+      #shower button:hover {
         background: #333;
       }
       #store .row {
@@ -179,6 +185,10 @@
       #store button {
         width: auto;
         margin: 0;
+      }
+      #shower .text {
+        color: #ccc;
+        white-space: pre-wrap;
       }
       #settings-panel {
         margin-top: 12px;
@@ -247,6 +257,13 @@
         <div id="store-money"></div>
         <div id="store-list"></div>
         <button id="store-close">Leave (E)</button>
+      </div>
+    </div>
+    <div id="shower" hidden>
+      <div class="panel">
+        <h1>SHOWER</h1>
+        <p id="shower-text" class="text"></p>
+        <button id="shower-close">Step out (E)</button>
       </div>
     </div>
     <script type="module" src="./src/main.js"></script>
