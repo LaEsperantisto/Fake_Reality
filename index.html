@@ -122,7 +122,8 @@
         margin-right: 6px;
         cursor: pointer;
       }
-      #menu {
+      #menu,
+      #store {
         position: fixed;
         inset: 0;
         display: flex;
@@ -131,10 +132,12 @@
         background: rgba(0, 0, 0, 0.78);
         z-index: 10;
       }
-      #menu[hidden] {
+      #menu[hidden],
+      #store[hidden] {
         display: none;
       }
-      #menu .panel {
+      #menu .panel,
+      #store .panel {
         color: #fff;
         font: 14px monospace;
         background: #111;
@@ -143,12 +146,14 @@
         padding: 24px 28px;
         min-width: 280px;
       }
-      #menu h1 {
+      #menu h1,
+      #store h1 {
         font: 20px monospace;
         margin: 0 0 16px;
         letter-spacing: 2px;
       }
-      #menu button {
+      #menu button,
+      #store button {
         display: block;
         width: 100%;
         font: 14px monospace;
@@ -160,8 +165,20 @@
         margin: 6px 0;
         cursor: pointer;
       }
-      #menu button:hover {
+      #menu button:hover,
+      #store button:hover {
         background: #333;
+      }
+      #store .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 4px 0;
+      }
+      #store button {
+        width: auto;
+        margin: 0;
       }
       #settings-panel {
         margin-top: 12px;
@@ -220,6 +237,14 @@
           <p>Halt Autopilot on (locked entries always halt):</p>
           <div id="halt-list"></div>
         </div>
+      </div>
+    </div>
+    <div id="store" hidden>
+      <div class="panel">
+        <h1>CLOTHING STORE</h1>
+        <div id="store-money"></div>
+        <div id="store-list"></div>
+        <button id="store-close">Leave (E)</button>
       </div>
     </div>
     <script type="module" src="./src/main.js"></script>

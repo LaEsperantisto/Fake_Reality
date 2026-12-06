@@ -24,6 +24,8 @@ import { createSocial, relation, talk, bondStage } from "./social.js";
 import { dailyStopRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
+import { createWardrobe } from "./wardrobe.js";
+import { createStore } from "./store.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -38,6 +40,7 @@ const clock = createClock({ epochMs: Date.UTC(2000, 0, 1) });
 const needs = createNeeds();
 const schedule = createSchedule();
 const social = createSocial();
+const wardrobe = createWardrobe();
 
 // World contents are built when the player finishes character creation.
 let city = null;
@@ -48,6 +51,9 @@ let npcs = [];
 let npcRigs = [];
 let booted = false;
 let worldSeed = 12345;
+let store = null;
+let storePos = null;
+let inStoreZone = false;
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -83,6 +89,7 @@ async function bootWorld({ sex, race, seed }) {
   city = generateCity({ seed });
   scene.add(buildCityGroup(city));
   character = createCharacter({ sex, race });
+  character.moneyCents = 5000; // starting cash so the store is reachable before work
   seedLifeEvents(schedule, character);
   const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
   const assets = await loadCharacterAssets(modelUrl);
@@ -91,6 +98,8 @@ async function bootWorld({ sex, race, seed }) {
   const start = Math.floor(city.blocks / 2) * city.pitch - city.road / 2;
   controls = createThirdPersonControls({ camera, rig, city });
   controls.position.set(start, 0, start);
+  storePos = { x: start + city.pitch, z: start };
+  store = createStore({ character, wardrobe });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
@@ -101,7 +110,7 @@ async function bootWorld({ sex, race, seed }) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings };
+  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store };
   booted = true;
 }
 
@@ -174,8 +183,14 @@ function scanProximity() {
   }
   nearNpc = best;
   if (dialogNpc) return;
+  inStoreZone =
+    storePos !== null &&
+    Math.hypot(storePos.x - controls.position.x, storePos.z - controls.position.z) < 3;
   if (nearNpc) {
     hintEl.textContent = `E — talk to ${nearNpc.name}`;
+    hintEl.style.display = "block";
+  } else if (inStoreZone) {
+    hintEl.textContent = "E — enter clothing store";
     hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
@@ -195,7 +210,9 @@ document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
-    if (menu.isOpen()) {
+    if (store.isOpen()) {
+      store.close();
+    } else if (menu.isOpen()) {
       if (menu.mode() === "pause") resume();
     } else if (dialogNpc) {
       closeDialog();
@@ -208,8 +225,10 @@ window.addEventListener("keydown", (e) => {
   if (menu.isOpen() || !booted) return;
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
   if (e.code === "KeyE") {
-    if (dialogNpc) closeDialog();
+    if (store.isOpen()) store.close();
+    else if (dialogNpc) closeDialog();
     else if (nearNpc) openDialog(nearNpc);
+    else if (inStoreZone) store.open();
   }
 });
 
@@ -282,7 +301,7 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (!dialogNpc && !uiOpen && booted) controls.update(dt);
+  if (booted && !dialogNpc && !uiOpen && !store.isOpen()) controls.update(dt);
   renderer.render(scene, camera);
 
   if (booted) {
