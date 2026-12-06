@@ -12,7 +12,7 @@
 import { CATEGORIES, UNSKIPPABLE } from "./events.js";
 import { RACES, SEXES } from "./character.js";
 
-export function createMenu({ settings, defaults, onBegin, onResume, getAge, onNudity }) {
+export function createMenu({ settings, defaults, onBegin, onResume, onNudity }) {
   const root = document.getElementById("menu");
   const title = document.getElementById("menu-title");
   const startBtn = document.getElementById("menu-start");
@@ -62,14 +62,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, getAge, onNu
   }
 
   const nudityCb = document.getElementById("settings-nudity");
-  const nudityNote = document.getElementById("nudity-note");
   function refreshNudity() {
-    const adult = (getAge ? getAge() : 0) >= 18;
-    nudityCb.disabled = !adult;
-    nudityCb.checked = adult && settings.nudity;
-    nudityNote.textContent = adult
-      ? "Nudity (18+ only):"
-      : "Nudity (unavailable: Character is under 18):";
+    nudityCb.checked = settings.nudity;
   }
   nudityCb.addEventListener("change", () => {
     settings.nudity = nudityCb.checked;

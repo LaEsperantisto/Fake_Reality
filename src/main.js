@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 
-import { createClock, start as startClock, stop as stopClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate } from "./clock.js";
+import { createClock, start as startClock, stop as stopClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate, DAY_MS } from "./clock.js";
 import { createCharacter, ageYearsOf, RACE_SKIN, addMoney, adjustStat } from "./character.js";
 import { createNeeds, updateNeeds, NEED_KEYS } from "./needs.js";
 import { createSchedule, seedLifeEvents, scheduleEvent, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
@@ -21,7 +21,7 @@ import { createRenderer, createScene, buildCityGroup } from "./scene.js";
 import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } from "./controls.js";
 import { generateNpcs, npcPositionAt } from "./npcs.js";
 import { createSocial, relation, talk, bondStage } from "./social.js";
-import { dailyStopRoll } from "./society.js";
+import { dailyStopRoll, dailyIndecencyRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
 import { createWardrobe, equipItem, isNude } from "./wardrobe.js";
@@ -78,7 +78,6 @@ const menu = createMenu({
     menu.hide();
   },
   onResume: () => resume(),
-  getAge: () => (character ? ageYearsOf(character, clock) : 0),
   onNudity: (on) => {
     if (!on && isNude(wardrobe)) {
       equipItem(wardrobe, "tee");
@@ -110,7 +109,7 @@ async function bootWorld({ sex, race, seed }) {
   store = createStore({
     character,
     wardrobe,
-    nudityAllowed: () => settings.nudity && ageYearsOf(character, clock) >= 18,
+    nudityAllowed: () => settings.nudity,
   });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
@@ -144,18 +143,47 @@ function dayIndex() {
 // One police-encounter roll per game day, deterministic per (seed, day).
 let lastDay = -1;
 function rollDaily(day) {
-  const roll = dailyStopRoll({
-    seed: worldSeed,
-    day,
-    character,
-    age: ageYearsOf(character, clock),
-  });
-  if (!roll) return;
-  scheduleEvent(schedule, {
-    kind: "police_stop",
-    atGameTime: clock.gameTime + 1000,
-    data: { fineCents: roll.fineCents },
-  });
+  const age = ageYearsOf(character, clock);
+  const roll = dailyStopRoll({ seed: worldSeed, day, character, age });
+  if (roll) {
+    scheduleEvent(schedule, {
+      kind: "police_stop",
+      atGameTime: clock.gameTime + 1000,
+      data: { fineCents: roll.fineCents },
+    });
+  }
+  if (isNude(wardrobe)) {
+    const indecency = dailyIndecencyRoll({ seed: worldSeed, day, character });
+    if (indecency) {
+      scheduleEvent(schedule, {
+        kind: "police_stop",
+        atGameTime: clock.gameTime + 1000,
+        data: indecency,
+      });
+    }
+  }
+}
+
+function applyPoliceStop(event) {
+  addMoney(character, -event.data.fineCents);
+  const jailDays = event.data.jailDays ?? 0;
+  adjustStat(character, "happiness", jailDays ? -12 : -6);
+  if (jailDays) {
+    haltAutopilot(clock);
+    const from = clock.gameTime;
+    clock.gameTime += jailDays * DAY_MS;
+    for (const skipped of dueEvents(schedule, from, clock.gameTime)) {
+      if (skipped.kind === "police_stop") applyPoliceStop(skipped);
+    }
+    console.log(
+      `arrested: ${jailDays} day(s) in jail, fined $${(event.data.fineCents / 100).toFixed(2)}`
+    );
+  } else {
+    console.log(
+      event.data.indecency ? "public indecency: fined" : "police stop: fined",
+      (event.data.fineCents / 100).toFixed(2)
+    );
+  }
 }
 
 function refreshDialog() {
@@ -298,9 +326,7 @@ function frame(now) {
       for (const event of dueEvents(schedule, interval.from, interval.to)) {
         console.log("life event:", event.kind, "at", gameDate(clock).toISOString());
         if (event.kind === "police_stop") {
-          addMoney(character, -event.data.fineCents);
-          adjustStat(character, "happiness", -6);
-          console.log("police stop: fined", (event.data.fineCents / 100).toFixed(2));
+          applyPoliceStop(event);
         }
         if (isMajorEvent(event, settings)) haltAutopilot(clock);
       }

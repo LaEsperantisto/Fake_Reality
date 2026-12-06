@@ -122,11 +122,9 @@ export function romancePressure(a, b) {
 const STOP_BASE = 0.02;
 const STOP_MIN_AGE = 14;
 
-export function dailyStopRoll({ seed, day, character, age }) {
-  if (age < STOP_MIN_AGE) return null;
-  const rngSeed = (seed ^ Math.imul(day + 1, 2654435761)) >>> 0;
-  let state = rngSeed || 1;
-  const next = () => {
+function makeRng(seed) {
+  let state = seed || 1;
+  return () => {
     state ^= state << 13;
     state >>>= 0;
     state ^= state >> 17;
@@ -134,7 +132,28 @@ export function dailyStopRoll({ seed, day, character, age }) {
     state >>>= 0;
     return state / 4294967296;
   };
+}
+
+export function dailyStopRoll({ seed, day, character, age }) {
+  if (age < STOP_MIN_AGE) return null;
+  const next = makeRng((seed ^ Math.imul(day + 1, 2654435761)) >>> 0);
   next(); // warm-up
   if (next() >= STOP_BASE * policeStopPressure(character)) return null;
   return { fineCents: 5000 + Math.floor(next() * 15000) };
+}
+
+// Public indecency: nudity in public earns its own stop roll on top of the
+// base harassment roll, with arrest (jail days) as the heavier consequence.
+// Deterministic per (seed, day).
+const INDECENCY_BASE = 0.15;
+
+export function dailyIndecencyRoll({ seed, day, character }) {
+  const next = makeRng((seed ^ Math.imul(day + 7919, 2654435761)) >>> 0);
+  next(); // warm-up
+  if (next() >= INDECENCY_BASE * policeStopPressure(character)) return null;
+  const fineCents = 20000 + Math.floor(next() * 30000);
+  if (next() < 0.3) {
+    return { fineCents, jailDays: 1 + Math.floor(next() * 3), indecency: true };
+  }
+  return { fineCents, indecency: true };
 }
