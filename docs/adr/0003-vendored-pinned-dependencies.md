@@ -1,0 +1,3 @@
+# Dependencies are vendored and pinned in the repository
+
+The game loads Three.js and its character/animation assets from the repository rather than a runtime CDN or package manager: Three.js is vendored at a pinned version (MIT license), and the character models and animations are Quaternius packs published under CC0 1.0, downloaded from the authors' official itch.io pages with provenance and source-archive hashes recorded in `assets/characters/CREDITS.md`. This keeps the GitHub Pages deploy deterministic, lets the game work offline, and removes third-party runtime supply-chain risk. The cost is a repository of roughly 45 MB, which we accept.

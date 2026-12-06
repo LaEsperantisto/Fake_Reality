@@ -1,0 +1,3 @@
+# The game is fully client-side with no backend
+
+Fake Reality must be playable as a GitHub Pages site, which serves only static files. We therefore run the entire simulation, all persistence, and all content in the player's browser: Worlds live on the player's device (IndexedDB, with autosave) and can be exported or imported as files. There are no accounts, no server, and no multiplayer. The trade-off is that no player state exists server-side; we accept it in exchange for zero infrastructure and free hosting.
