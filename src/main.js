@@ -26,9 +26,6 @@ import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
 
 const params = new URLSearchParams(location.search);
-const seed = Number.parseInt(params.get("seed") ?? "12345", 10) || 12345;
-const sex = params.get("sex") === "male" ? "male" : "female";
-const race = params.get("race") ?? "white";
 
 const canvas = document.getElementById("game");
 const hud = createHud(NEED_KEYS);
@@ -37,15 +34,20 @@ const renderer = createRenderer(canvas);
 const scene = createScene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
 
-const city = generateCity({ seed });
-scene.add(buildCityGroup(city));
-
-const character = createCharacter({ sex, race });
 const clock = createClock({ epochMs: Date.UTC(2000, 0, 1) });
 const needs = createNeeds();
 const schedule = createSchedule();
-seedLifeEvents(schedule, character);
 const social = createSocial();
+
+// World contents are built when the player finishes character creation.
+let city = null;
+let character = null;
+let rig = null;
+let controls = null;
+let npcs = [];
+let npcRigs = [];
+let booted = false;
+let worldSeed = 12345;
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -59,7 +61,16 @@ const dlg = {
 const settings = defaultSettings();
 const menu = createMenu({
   settings,
-  onNewWorld: () => startClock(clock),
+  defaults: {
+    sex: params.get("sex") === "male" ? "male" : "female",
+    race: params.get("race") ?? "white",
+    seed: params.get("seed") ?? "12345",
+  },
+  onBegin: async (choice) => {
+    await bootWorld(choice);
+    startClock(clock);
+    menu.hide();
+  },
   onResume: () => resume(),
 });
 function resume() {
@@ -67,25 +78,33 @@ function resume() {
   menu.hide();
 }
 
-const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
-const assets = await loadCharacterAssets(modelUrl);
-const rig = createRigFromAssets({ scene, assets, tone: RACE_SKIN[race] ?? "light" });
+// Build the World for the chosen Character: city, model, controls, NPCs.
+async function bootWorld({ sex, race, seed }) {
+  city = generateCity({ seed });
+  scene.add(buildCityGroup(city));
+  character = createCharacter({ sex, race });
+  seedLifeEvents(schedule, character);
+  const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
+  const assets = await loadCharacterAssets(modelUrl);
+  rig = createRigFromAssets({ scene, assets, tone: RACE_SKIN[race] ?? "light" });
+  // Start on a road intersection near the city centre.
+  const start = Math.floor(city.blocks / 2) * city.pitch - city.road / 2;
+  controls = createThirdPersonControls({ camera, rig, city });
+  controls.position.set(start, 0, start);
+  // NPC residents: cloned rigs placed by their schedule each frame.
+  npcs = generateNpcs({ seed, city });
+  worldSeed = seed;
+  npcRigs = npcs.map((npc) => ({
+    npc,
+    ...createRigFromAssets({ scene, assets, tone: RACE_SKIN[npc.race] ?? "light" }),
+    lastX: NaN,
+    lastZ: NaN,
+    yaw: 0,
+  }));
+  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings };
+  booted = true;
+}
 
-// Start on a road intersection near the city centre.
-
-const start = Math.floor(city.blocks / 2) * city.pitch - city.road / 2;
-const controls = createThirdPersonControls({ camera, rig, city });
-controls.position.set(start, 0, start);
-
-// NPC residents: cloned rigs placed by their schedule each frame.
-const npcs = generateNpcs({ seed, city });
-const npcRigs = npcs.map((npc) => ({
-  npc,
-  ...createRigFromAssets({ scene, assets, tone: RACE_SKIN[npc.race] ?? "light" }),
-  lastX: NaN,
-  lastZ: NaN,
-  yaw: 0,
-}));
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Proximity dialogue: the nearest NPC within TALK_RADIUS gets an E prompt;
@@ -105,7 +124,7 @@ function dayIndex() {
 let lastDay = -1;
 function rollDaily(day) {
   const roll = dailyStopRoll({
-    seed,
+    seed: worldSeed,
     day,
     character,
     age: ageYearsOf(character, clock),
@@ -173,8 +192,6 @@ document.getElementById("dlg-talk").addEventListener("click", () => {
   );
 });
 document.getElementById("dlg-close").addEventListener("click", closeDialog);
-// QA/dev hook: live simulation handles for browser checks and debugging.
-window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings };
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
@@ -188,7 +205,7 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (menu.isOpen()) return;
+  if (menu.isOpen() || !booted) return;
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
   if (e.code === "KeyE") {
     if (dialogNpc) closeDialog();
@@ -238,7 +255,7 @@ function frame(now) {
   const dt = Math.min(dtMs, 100) / 1000;
 
   const uiOpen = menu.isOpen();
-  if (!uiOpen) {
+  if (booted && !uiOpen) {
     const interval = tickClock(clock, dtMs);
     const day = dayIndex();
     if (day !== lastDay) {
@@ -265,13 +282,15 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (!dialogNpc && !uiOpen) controls.update(dt);
+  if (!dialogNpc && !uiOpen && booted) controls.update(dt);
   renderer.render(scene, camera);
 
-  hudTimer += dt;
-  if (hudTimer > 0.2) {
-    hudTimer = 0;
-    hud.update({ clock, character, needs, age: ageYearsOf(character, clock) });
+  if (booted) {
+    hudTimer += dt;
+    if (hudTimer > 0.2) {
+      hudTimer = 0;
+      hud.update({ clock, character, needs, age: ageYearsOf(character, clock) });
+    }
   }
 
   requestAnimationFrame(frame);

@@ -1,22 +1,48 @@
-// Main/pause menu and settings panel. DOM only: it never touches the clock
-// or the simulation — main.js decides what a click means.
+// Main/pause menu, character creation, and settings panel. DOM only: it
+// never touches the clock or the simulation — main.js decides what a click
+// means.
 //
-// - Main mode: shown at boot over the idle world; "New World" starts it.
+// - Main mode: shown at boot over the idle world; "New World" opens creation.
+// - Create mode: sex, race and world seed; "Begin" builds the World.
 // - Pause mode: shown on Escape; "Resume" restarts the World Clock.
 // - Settings: the halt-on categories Autopilot stops for. UNSKIPPABLE
 //   categories are always Major (glossary: "Major Event"), so their boxes
 //   are checked and locked.
 
 import { CATEGORIES, UNSKIPPABLE } from "./events.js";
+import { RACES, SEXES } from "./character.js";
 
-export function createMenu({ settings, onNewWorld, onResume }) {
+export function createMenu({ settings, defaults, onBegin, onResume }) {
   const root = document.getElementById("menu");
   const title = document.getElementById("menu-title");
   const startBtn = document.getElementById("menu-start");
   const settingsBtn = document.getElementById("menu-settings");
   const panel = document.getElementById("settings-panel");
   const haltList = document.getElementById("halt-list");
+  const createForm = document.getElementById("create-form");
+  const raceSel = document.getElementById("create-race");
+  const seedInput = document.getElementById("create-seed");
   let mode = null;
+
+  for (const race of RACES) {
+    const opt = document.createElement("option");
+    opt.value = race;
+    opt.textContent = race.replaceAll("_", " ");
+    raceSel.append(opt);
+  }
+  const sexBox = document.getElementById("create-sex");
+  for (const sex of SEXES) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "create-sex";
+    radio.value = sex;
+    radio.checked = sex === (defaults?.sex ?? "female");
+    label.append(radio, document.createTextNode(" " + sex));
+    sexBox.append(label);
+  }
+  if (defaults?.race) raceSel.value = defaults.race;
+  if (defaults?.seed) seedInput.value = String(defaults.seed);
 
   for (const kind of CATEGORIES) {
     const locked = UNSKIPPABLE.includes(kind);
@@ -38,16 +64,31 @@ export function createMenu({ settings, onNewWorld, onResume }) {
   settingsBtn.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
   });
+
   startBtn.addEventListener("click", () => {
-    if (mode === "main") onNewWorld();
-    else onResume();
-    hide();
+    if (mode === "main") {
+      show("create");
+      return;
+    }
+    if (mode === "create") {
+      const choice = {
+        sex: createForm.querySelector('input[name="create-sex"]:checked').value,
+        race: raceSel.value,
+        seed: Number.parseInt(seedInput.value, 10) || 12345,
+      };
+      hide();
+      onBegin(choice);
+      return;
+    }
+    onResume();
   });
 
   function show(next) {
     mode = next;
-    title.textContent = next === "main" ? "FAKE REALITY" : "PAUSED";
-    startBtn.textContent = next === "main" ? "New World" : "Resume";
+    title.textContent =
+      next === "main" ? "FAKE REALITY" : next === "create" ? "NEW WORLD" : "PAUSED";
+    startBtn.textContent = next === "create" ? "Begin" : next === "main" ? "New World" : "Resume";
+    createForm.hidden = next !== "create";
     root.hidden = false;
   }
   function hide() {

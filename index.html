@@ -55,6 +55,24 @@
         border-radius: 3px;
         background: #7fb4ff;
       }
+      #create-form p {
+        margin: 10px 0 4px;
+        color: #aaa;
+      }
+      #create-form label {
+        display: block;
+        margin: 3px 0;
+        cursor: pointer;
+      }
+      #create-form select,
+      #create-form input[type="number"] {
+        font: 14px monospace;
+        color: #fff;
+        background: #222;
+        border: 1px solid #555;
+        border-radius: 4px;
+        padding: 4px 6px;
+      }
       #hint {
         position: fixed;
         bottom: 12px;
@@ -190,6 +208,14 @@
         <h1 id="menu-title">FAKE REALITY</h1>
         <button id="menu-start">New World</button>
         <button id="menu-settings">Settings</button>
+        <div id="create-form" hidden>
+          <p>Sex</p>
+          <div id="create-sex"></div>
+          <p>Race</p>
+          <select id="create-race"></select>
+          <p>World seed</p>
+          <input id="create-seed" type="number" value="12345" min="1" />
+        </div>
         <div id="settings-panel" hidden>
           <p>Halt Autopilot on (locked entries always halt):</p>
           <div id="halt-list"></div>
