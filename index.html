@@ -78,6 +78,61 @@
         margin-right: 6px;
         cursor: pointer;
       }
+      #menu {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.78);
+        z-index: 10;
+      }
+      #menu[hidden] {
+        display: none;
+      }
+      #menu .panel {
+        color: #fff;
+        font: 14px monospace;
+        background: #111;
+        border: 1px solid #444;
+        border-radius: 8px;
+        padding: 24px 28px;
+        min-width: 280px;
+      }
+      #menu h1 {
+        font: 20px monospace;
+        margin: 0 0 16px;
+        letter-spacing: 2px;
+      }
+      #menu button {
+        display: block;
+        width: 100%;
+        font: 14px monospace;
+        color: #fff;
+        background: #222;
+        border: 1px solid #555;
+        border-radius: 4px;
+        padding: 8px 10px;
+        margin: 6px 0;
+        cursor: pointer;
+      }
+      #menu button:hover {
+        background: #333;
+      }
+      #settings-panel {
+        margin-top: 12px;
+        border-top: 1px solid #333;
+        padding-top: 10px;
+      }
+      #settings-panel p {
+        margin: 0 0 6px;
+        color: #aaa;
+      }
+      #halt-list label {
+        display: block;
+        margin: 3px 0;
+        cursor: pointer;
+      }
     </style>
     <script type="importmap">
       {
@@ -102,6 +157,17 @@
       <div>
         <button id="dlg-talk">Talk (E)</button>
         <button id="dlg-close">Close (Esc)</button>
+      </div>
+    </div>
+    <div id="menu" hidden>
+      <div class="panel">
+        <h1 id="menu-title">FAKE REALITY</h1>
+        <button id="menu-start">New World</button>
+        <button id="menu-settings">Settings</button>
+        <div id="settings-panel" hidden>
+          <p>Halt Autopilot on (locked entries always halt):</p>
+          <div id="halt-list"></div>
+        </div>
       </div>
     </div>
     <script type="module" src="./src/main.js"></script>

@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 
-import { createClock, start as startClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate } from "./clock.js";
+import { createClock, start as startClock, stop as stopClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate } from "./clock.js";
 import { createCharacter, ageYearsOf, RACE_SKIN, addMoney, adjustStat } from "./character.js";
 import { createNeeds, updateNeeds } from "./needs.js";
 import { createSchedule, seedLifeEvents, scheduleEvent, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
@@ -22,6 +22,7 @@ import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } f
 import { generateNpcs, npcPositionAt } from "./npcs.js";
 import { createSocial, relation, talk, bondStage } from "./social.js";
 import { dailyStopRoll } from "./society.js";
+import { createMenu } from "./menu.js";
 
 const params = new URLSearchParams(location.search);
 const seed = Number.parseInt(params.get("seed") ?? "12345", 10) || 12345;
@@ -40,7 +41,6 @@ scene.add(buildCityGroup(city));
 
 const character = createCharacter({ sex, race });
 const clock = createClock({ epochMs: Date.UTC(2000, 0, 1) });
-startClock(clock);
 const needs = createNeeds();
 const schedule = createSchedule();
 seedLifeEvents(schedule, character);
@@ -56,6 +56,15 @@ const dlg = {
   bond: document.getElementById("dlg-bond"),
 };
 const settings = defaultSettings();
+const menu = createMenu({
+  settings,
+  onNewWorld: () => startClock(clock),
+  onResume: () => resume(),
+});
+function resume() {
+  startClock(clock);
+  menu.hide();
+}
 
 const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
 const assets = await loadCharacterAssets(modelUrl);
@@ -163,15 +172,26 @@ document.getElementById("dlg-talk").addEventListener("click", () => {
 });
 document.getElementById("dlg-close").addEventListener("click", closeDialog);
 // QA/dev hook: live simulation handles for browser checks and debugging.
-window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social };
+window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings };
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") {
+    if (menu.isOpen()) {
+      if (menu.mode() === "pause") resume();
+    } else if (dialogNpc) {
+      closeDialog();
+    } else {
+      stopClock(clock);
+      menu.showPause();
+    }
+    return;
+  }
+  if (menu.isOpen()) return;
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
   if (e.code === "KeyE") {
     if (dialogNpc) closeDialog();
     else if (nearNpc) openDialog(nearNpc);
   }
-  if (e.code === "Escape") closeDialog();
 });
 
 function resize() {
@@ -215,32 +235,35 @@ function frame(now) {
   last = now;
   const dt = Math.min(dtMs, 100) / 1000;
 
-  const interval = tickClock(clock, dtMs);
-  const day = dayIndex();
-  if (day !== lastDay) {
-    lastDay = day;
-    rollDaily(day);
-  }
-  updateNeeds(needs, dtMs);
-  if (interval) {
-    for (const event of dueEvents(schedule, interval.from, interval.to)) {
-      console.log("life event:", event.kind, "at", gameDate(clock).toISOString());
-      if (event.kind === "police_stop") {
-        addMoney(character, -event.data.fineCents);
-        adjustStat(character, "happiness", -6);
-        console.log("police stop: fined", (event.data.fineCents / 100).toFixed(2));
+  const uiOpen = menu.isOpen();
+  if (!uiOpen) {
+    const interval = tickClock(clock, dtMs);
+    const day = dayIndex();
+    if (day !== lastDay) {
+      lastDay = day;
+      rollDaily(day);
+    }
+    updateNeeds(needs, dtMs);
+    if (interval) {
+      for (const event of dueEvents(schedule, interval.from, interval.to)) {
+        console.log("life event:", event.kind, "at", gameDate(clock).toISOString());
+        if (event.kind === "police_stop") {
+          addMoney(character, -event.data.fineCents);
+          adjustStat(character, "happiness", -6);
+          console.log("police stop: fined", (event.data.fineCents / 100).toFixed(2));
+        }
+        if (isMajorEvent(event, settings)) haltAutopilot(clock);
       }
-      if (isMajorEvent(event, settings)) haltAutopilot(clock);
+    }
+
+    updateNpcs(dt);
+    proxTimer += dt;
+    if (proxTimer > 0.25) {
+      proxTimer = 0;
+      scanProximity();
     }
   }
-
-  updateNpcs(dt);
-  proxTimer += dt;
-  if (proxTimer > 0.25) {
-    proxTimer = 0;
-    scanProximity();
-  }
-  if (!dialogNpc) controls.update(dt);
+  if (!dialogNpc && !uiOpen) controls.update(dt);
   renderer.render(scene, camera);
 
   debug.textContent = [
@@ -252,4 +275,5 @@ function frame(now) {
 
   requestAnimationFrame(frame);
 }
+menu.showMain();
 requestAnimationFrame(frame);
