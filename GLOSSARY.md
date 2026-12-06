@@ -1,0 +1,65 @@
+# Fake Reality
+
+A life-simulation game: one Character lives a life in real time in a persistent city, while the player moves them around and steers their choices.
+
+## Language
+
+**Character**:
+The single person the player controls, living one life from birth to death. Sex and race are chosen at creation.
+_Avoid_: player, avatar, save file
+
+**World Clock**:
+Advances in literal real time while the game runs (one real day equals one game day) and stands still while the game is closed.
+_Avoid_: game time, session time
+
+**Life Event**:
+A scheduled occurrence tied to the World Clock (e.g. menarche, a birthday, a job offer). It fires on its date no matter where the Character is.
+_Avoid_: quest, trigger, random event
+
+**World**:
+One persistent city with its full simulation state, kept as a single save on the player's device. A player may keep several Worlds, return to any of them, and export or import them as files.
+_Avoid_: map, session, server
+
+**Autopilot**:
+A player-enabled fast-forward that runs the World Clock quickly until a Major Event halts it and returns control.
+_Avoid_: idle mode, skip
+
+**Major Event**:
+An event that halts Autopilot: either a player-configurable category or one the Character's life cannot skip past.
+_Avoid_: notification, alert
+
+**Heir**:
+A child of a deceased Character who is alive at the moment of death; the player may continue that World as the Heir, from the age they have reached.
+_Avoid_: successor, legacy character, new game+
+
+**Trust**:
+How much an NPC believes and relies on the Character. Shaped by their actions and consequences; gates favors, recommendations, and how hard a betrayal lands.
+_Avoid_: trust level, confidence
+
+**Bond**:
+How close an NPC feels to the Character — the depth of the relationship itself. Distinct from Trust: a close Bond can coexist with low Trust.
+_Avoid_: relationship, affinity, friendship
+
+**Wardrobe**:
+The Character's clothing inventory and what they currently wear; items are equipped or removed one by one, and nudity is one wardrobe state among others.
+_Avoid_: inventory, skin, outfit
+
+**Public indecency**:
+Being naked where others can see the Character; an offense the police may arrest or fine the Character for.
+_Avoid_: indecent exposure, nudity charge
+
+**Need**:
+One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
+_Avoid_: stat, meter, requirement
+
+## Relationships
+
+- The **World Clock** schedules **Life Events** for a **Character**
+- A **Character** lives exactly one life; the world continues without them
+- **Autopilot** halts on a **Major Event**; some **Life Events** are Major by nature
+- A **World** holds the history of every **Character** who lived in it
+- An NPC's **Trust** and **Bond** toward the **Character** shift through interactions and consequences
+- A **Heir** continues a **World** after their parent **Character** dies
+- A **Character** owns one **Wardrobe**
+- Committing **public indecency** can lead to arrest, which is a **Major Event**
+- Neglecting a **Need** can trigger a health crisis, which is a **Major Event**
