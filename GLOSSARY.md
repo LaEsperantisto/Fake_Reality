@@ -44,6 +44,10 @@ _Avoid_: relationship, affinity, friendship
 The Character's clothing inventory and what they currently wear; items are equipped or removed one by one, and nudity is one wardrobe state among others.
 _Avoid_: inventory, skin, outfit
 
+**Nudity setting**:
+A player-controlled switch, available only while the Character is an adult, that permits the nude Wardrobe state and explicit scenes; with it off the Character stays dressed and scenes stay non-explicit.
+_Avoid_: nudity option, adult mode
+
 **Public indecency**:
 Being naked where others can see the Character; an offense the police may arrest or fine the Character for.
 _Avoid_: indecent exposure, nudity charge

@@ -7,7 +7,7 @@ import { trySpend } from "./character.js";
 
 const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
 
-export function createStore({ character, wardrobe }) {
+export function createStore({ character, wardrobe, nudityAllowed }) {
   const root = document.getElementById("store");
   const moneyEl = document.getElementById("store-money");
   const listEl = document.getElementById("store-list");
@@ -40,11 +40,16 @@ export function createStore({ character, wardrobe }) {
           }
         });
       } else if (wardrobe.equipped[item.slot] === item.id) {
-        btn.textContent = "Worn — remove";
-        btn.addEventListener("click", () => {
-          unequipSlot(wardrobe, item.slot);
-          refresh();
-        });
+        const blocked =
+          (item.slot === "top" || item.slot === "bottom") && !nudityAllowed();
+        btn.textContent = blocked ? "Remove (nudity off)" : "Worn — remove";
+        btn.disabled = blocked;
+        if (!blocked) {
+          btn.addEventListener("click", () => {
+            unequipSlot(wardrobe, item.slot);
+            refresh();
+          });
+        }
       } else {
         btn.textContent = "Equip";
         btn.addEventListener("click", () => {
@@ -57,5 +62,5 @@ export function createStore({ character, wardrobe }) {
     }
   }
 
-  return { open, close, isOpen: () => !root.hidden };
+  return { open, close, refresh, isOpen: () => !root.hidden };
 }

@@ -69,7 +69,7 @@ export function isMajorEvent(event, settings) {
 }
 
 export function defaultSettings() {
-  return { haltOn: [...CATEGORIES] };
+  return { haltOn: [...CATEGORIES], nudity: false };
 }
 
 // Seed the events every Character of a sex carries from birth. Called at

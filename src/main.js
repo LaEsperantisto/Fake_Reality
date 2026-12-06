@@ -24,7 +24,7 @@ import { createSocial, relation, talk, bondStage } from "./social.js";
 import { dailyStopRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
-import { createWardrobe } from "./wardrobe.js";
+import { createWardrobe, equipItem, isNude } from "./wardrobe.js";
 import { createStore } from "./store.js";
 
 const params = new URLSearchParams(location.search);
@@ -78,6 +78,14 @@ const menu = createMenu({
     menu.hide();
   },
   onResume: () => resume(),
+  getAge: () => (character ? ageYearsOf(character, clock) : 0),
+  onNudity: (on) => {
+    if (!on && isNude(wardrobe)) {
+      equipItem(wardrobe, "tee");
+      equipItem(wardrobe, "jeans");
+      store?.refresh();
+    }
+  },
 });
 function resume() {
   startClock(clock);
@@ -99,7 +107,11 @@ async function bootWorld({ sex, race, seed }) {
   controls = createThirdPersonControls({ camera, rig, city });
   controls.position.set(start, 0, start);
   storePos = { x: start + city.pitch, z: start };
-  store = createStore({ character, wardrobe });
+  store = createStore({
+    character,
+    wardrobe,
+    nudityAllowed: () => settings.nudity && ageYearsOf(character, clock) >= 18,
+  });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
