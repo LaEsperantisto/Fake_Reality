@@ -1,9 +1,10 @@
-// Character rig + third-person controls.
+// Character rigs + third-person controls.
 //
 // The Character model is a vendored Quaternius glTF (Superhero pack). Its
 // rig shares 66/67 bone names with the Universal Animation Library, so the
 // UAL1 clips (Idle_Loop, Walk_Loop, Sprint_Loop) bind to it directly via an
-// AnimationMixer — no retargeting needed.
+// AnimationMixer — no retargeting needed. NPC rigs are SkeletonUtils clones
+// of the same loaded glTF (see createRigFromAssets).
 //
 // Movement is GTA-style: WASD/arrows relative to the camera, Shift to run,
 // the character turns to face travel, the camera follows from behind with
@@ -17,6 +18,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 
 const WALK_SPEED = 2.2; // m/s
 const RUN_SPEED = 4.5;
@@ -38,7 +40,7 @@ function loadToneTexture(loader, url) {
 }
 
 // Swap each base-color map for the requested skin-tone variant of this sex.
-function applySkinTone(root, sexPart, tone, loader) {
+export function applySkinTone(root, sexPart, tone, loader) {
   root.traverse((obj) => {
     const mat = obj.material;
     if (!mat || !mat.map) return;
@@ -52,19 +54,19 @@ function applySkinTone(root, sexPart, tone, loader) {
   });
 }
 
-// Loads the character model and UAL clips; returns the rig handle.
-export async function createCharacterRig({ scene, modelUrl, tone = "light" }) {
+// Loads the character glTF and the UAL clip library once; shared by the
+// player rig and every NPC clone.
+export async function loadCharacterAssets(modelUrl) {
   const loader = new GLTFLoader();
   const sexPart = /male/i.test(modelUrl) ? "Male" : "Female";
   const [charGltf, animGltf] = await Promise.all([
     loader.loadAsync(modelUrl),
     loader.loadAsync(ANIM_URL),
   ]);
+  return { loader, sexPart, charGltf, animGltf };
+}
 
-  const group = charGltf.scene;
-  applySkinTone(group, sexPart, tone, loader);
-  scene.add(group);
-
+function makeMixer(group, animGltf) {
   const mixer = new THREE.AnimationMixer(group);
   const actions = {};
   for (const [state, clipName] of Object.entries(CLIPS)) {
@@ -73,7 +75,6 @@ export async function createCharacterRig({ scene, modelUrl, tone = "light" }) {
     actions[state] = mixer.clipAction(clip);
   }
   actions.idle.play();
-
   let current = actions.idle;
   function setLocomotion(state) {
     const next = actions[state];
@@ -82,8 +83,23 @@ export async function createCharacterRig({ scene, modelUrl, tone = "light" }) {
     next.reset().fadeIn(BLEND).play();
     current = next;
   }
+  return { mixer, setLocomotion };
+}
 
+// A rig from already-loaded assets: a skinned clone positioned in the scene.
+export function createRigFromAssets({ scene, assets, tone = "light", position }) {
+  const group = cloneSkinned(assets.charGltf.scene);
+  applySkinTone(group, assets.sexPart, tone, assets.loader);
+  if (position) group.position.copy(position);
+  scene.add(group);
+  const { mixer, setLocomotion } = makeMixer(group, assets.animGltf);
   return { group, mixer, setLocomotion };
+}
+
+// The player's rig.
+export async function createCharacterRig({ scene, modelUrl, tone = "light" }) {
+  const assets = await loadCharacterAssets(modelUrl);
+  return createRigFromAssets({ scene, assets, tone });
 }
 
 function blocked(city, x, z) {
