@@ -13,14 +13,15 @@
 import * as THREE from "three";
 
 import { createClock, start as startClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate } from "./clock.js";
-import { createCharacter, ageYearsOf, RACE_SKIN } from "./character.js";
+import { createCharacter, ageYearsOf, RACE_SKIN, addMoney, adjustStat } from "./character.js";
 import { createNeeds, updateNeeds } from "./needs.js";
-import { createSchedule, seedLifeEvents, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
+import { createSchedule, seedLifeEvents, scheduleEvent, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
 import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
 import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } from "./controls.js";
 import { generateNpcs, npcPositionAt } from "./npcs.js";
 import { createSocial, relation, talk, bondStage } from "./social.js";
+import { dailyStopRoll } from "./society.js";
 
 const params = new URLSearchParams(location.search);
 const seed = Number.parseInt(params.get("seed") ?? "12345", 10) || 12345;
@@ -87,6 +88,23 @@ let proxTimer = 0;
 
 function dayIndex() {
   return Math.floor(clock.gameTime / 86400000);
+}
+
+// One police-encounter roll per game day, deterministic per (seed, day).
+let lastDay = -1;
+function rollDaily(day) {
+  const roll = dailyStopRoll({
+    seed,
+    day,
+    character,
+    age: ageYearsOf(character, clock),
+  });
+  if (!roll) return;
+  scheduleEvent(schedule, {
+    kind: "police_stop",
+    atGameTime: clock.gameTime + 1000,
+    data: { fineCents: roll.fineCents },
+  });
 }
 
 function refreshDialog() {
@@ -198,10 +216,20 @@ function frame(now) {
   const dt = Math.min(dtMs, 100) / 1000;
 
   const interval = tickClock(clock, dtMs);
+  const day = dayIndex();
+  if (day !== lastDay) {
+    lastDay = day;
+    rollDaily(day);
+  }
   updateNeeds(needs, dtMs);
   if (interval) {
     for (const event of dueEvents(schedule, interval.from, interval.to)) {
       console.log("life event:", event.kind, "at", gameDate(clock).toISOString());
+      if (event.kind === "police_stop") {
+        addMoney(character, -event.data.fineCents);
+        adjustStat(character, "happiness", -6);
+        console.log("police stop: fined", (event.data.fineCents / 100).toFixed(2));
+      }
       if (isMajorEvent(event, settings)) haltAutopilot(clock);
     }
   }

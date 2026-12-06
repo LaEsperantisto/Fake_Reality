@@ -34,6 +34,7 @@ export const CATEGORIES = [
   "death",
   "health_crisis",
   "arrest",
+  "police_stop",
 ];
 
 // Menarche age window: medical range is roughly 10-15; the brief said
