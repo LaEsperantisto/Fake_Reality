@@ -29,6 +29,55 @@
         pointer-events: none;
         white-space: pre;
       }
+      #hint {
+        position: fixed;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #fff;
+        font: 13px monospace;
+        background: rgba(0, 0, 0, 0.55);
+        padding: 4px 10px;
+        border-radius: 4px;
+        pointer-events: none;
+        display: none;
+      }
+      #dialog {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        min-width: 260px;
+        color: #fff;
+        font: 13px monospace;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 12px 14px;
+        border-radius: 6px;
+      }
+      #dialog[hidden] {
+        display: none;
+      }
+      #dialog .bar {
+        height: 6px;
+        background: #333;
+        border-radius: 3px;
+        margin: 2px 0 8px;
+      }
+      #dialog .fill {
+        height: 100%;
+        border-radius: 3px;
+        background: #7fb4ff;
+      }
+      #dialog button {
+        font: 13px monospace;
+        color: #fff;
+        background: #222;
+        border: 1px solid #555;
+        border-radius: 4px;
+        padding: 4px 10px;
+        margin-right: 6px;
+        cursor: pointer;
+      }
     </style>
     <script type="importmap">
       {
@@ -42,6 +91,19 @@
   <body>
     <canvas id="game"></canvas>
     <div id="debug"></div>
+    <div id="hint"></div>
+    <div id="dialog" hidden>
+      <div id="dlg-name"></div>
+      <div id="dlg-stage"></div>
+      <div>Trust <span id="dlg-trust-n"></span></div>
+      <div class="bar"><div class="fill" id="dlg-trust"></div></div>
+      <div>Bond <span id="dlg-bond-n"></span></div>
+      <div class="bar"><div class="fill" id="dlg-bond"></div></div>
+      <div>
+        <button id="dlg-talk">Talk (E)</button>
+        <button id="dlg-close">Close (Esc)</button>
+      </div>
+    </div>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

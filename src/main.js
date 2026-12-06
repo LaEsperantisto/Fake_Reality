@@ -20,6 +20,7 @@ import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
 import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } from "./controls.js";
 import { generateNpcs, npcPositionAt } from "./npcs.js";
+import { createSocial, relation, talk, bondStage } from "./social.js";
 
 const params = new URLSearchParams(location.search);
 const seed = Number.parseInt(params.get("seed") ?? "12345", 10) || 12345;
@@ -42,6 +43,17 @@ startClock(clock);
 const needs = createNeeds();
 const schedule = createSchedule();
 seedLifeEvents(schedule, character);
+const social = createSocial();
+const hintEl = document.getElementById("hint");
+const dialogEl = document.getElementById("dialog");
+const dlg = {
+  name: document.getElementById("dlg-name"),
+  stage: document.getElementById("dlg-stage"),
+  trustN: document.getElementById("dlg-trust-n"),
+  trust: document.getElementById("dlg-trust"),
+  bondN: document.getElementById("dlg-bond-n"),
+  bond: document.getElementById("dlg-bond"),
+};
 const settings = defaultSettings();
 
 const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
@@ -64,11 +76,84 @@ const npcRigs = npcs.map((npc) => ({
   yaw: 0,
 }));
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Proximity dialogue: the nearest NPC within TALK_RADIUS gets an E prompt;
+// the menu shows Trust/Bond and the Talk action. The World Clock keeps
+// running while the menu is open (real time), the Character stands still.
+const TALK_RADIUS = 2.5;
+let nearNpc = null;
+let dialogNpc = null;
+let proxTimer = 0;
+
+function dayIndex() {
+  return Math.floor(clock.gameTime / 86400000);
+}
+
+function refreshDialog() {
+  if (!dialogNpc) return;
+  const rel = relation(social, dialogNpc.id);
+  dlg.name.textContent = dialogNpc.name;
+  dlg.stage.textContent = bondStage(rel.bond);
+  dlg.trustN.textContent = rel.trust.toFixed(0);
+  dlg.trust.style.width = `${rel.trust}%`;
+  dlg.bondN.textContent = rel.bond.toFixed(0);
+  dlg.bond.style.width = `${rel.bond}%`;
+}
+
+function openDialog(npc) {
+  dialogNpc = npc;
+  dialogEl.hidden = false;
+  refreshDialog();
+}
+
+function closeDialog() {
+  dialogNpc = null;
+  dialogEl.hidden = true;
+}
+
+function scanProximity() {
+  let best = null;
+  let bestD = TALK_RADIUS;
+  for (const n of npcRigs) {
+    const d = Math.hypot(
+      n.group.position.x - controls.position.x,
+      n.group.position.z - controls.position.z
+    );
+    if (d < bestD) {
+      bestD = d;
+      best = n.npc;
+    }
+  }
+  nearNpc = best;
+  if (dialogNpc) return;
+  if (nearNpc) {
+    hintEl.textContent = `E — talk to ${nearNpc.name}`;
+    hintEl.style.display = "block";
+  } else {
+    hintEl.style.display = "none";
+  }
+}
+
+document.getElementById("dlg-talk").addEventListener("click", () => {
+  if (!dialogNpc) return;
+  const result = talk(social, dialogNpc.id, dayIndex());
+  refreshDialog();
+  console.log(
+    "talk:", dialogNpc.name, JSON.stringify(result),
+    JSON.stringify(relation(social, dialogNpc.id))
+  );
+});
+document.getElementById("dlg-close").addEventListener("click", closeDialog);
 // QA/dev hook: live simulation handles for browser checks and debugging.
-window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs };
+window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social };
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
+  if (e.code === "KeyE") {
+    if (dialogNpc) closeDialog();
+    else if (nearNpc) openDialog(nearNpc);
+  }
+  if (e.code === "Escape") closeDialog();
 });
 
 function resize() {
@@ -122,7 +207,12 @@ function frame(now) {
   }
 
   updateNpcs(dt);
-  controls.update(dt);
+  proxTimer += dt;
+  if (proxTimer > 0.25) {
+    proxTimer = 0;
+    scanProximity();
+  }
+  if (!dialogNpc) controls.update(dt);
   renderer.render(scene, camera);
 
   debug.textContent = [
