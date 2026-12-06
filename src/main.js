@@ -27,6 +27,8 @@ import { createHud } from "./hud.js";
 import { createWardrobe, equipItem, isNude } from "./wardrobe.js";
 import { createStore } from "./store.js";
 import { createShower } from "./shower.js";
+import { createWork } from "./work.js";
+import { shiftPay } from "./jobs.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -58,6 +60,9 @@ let inStoreZone = false;
 let shower = null;
 let showerPos = null;
 let inShowerZone = false;
+let work = null;
+let workPos = null;
+let inWorkZone = false;
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -121,6 +126,12 @@ async function bootWorld({ sex, race, seed }) {
     getSex: () => character.sex,
     isExplicit: () => settings.nudity,
   });
+  workPos = { x: start + city.pitch, z: start + city.pitch };
+  work = createWork({
+    character,
+    getAge: () => ageYearsOf(character, clock),
+    getDay: dayIndex,
+  });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
@@ -131,7 +142,7 @@ async function bootWorld({ sex, race, seed }) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower };
+  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work };
   booted = true;
 }
 
@@ -171,6 +182,10 @@ function rollDaily(day) {
         data: indecency,
       });
     }
+  }
+  if (character.job && clock.autopilot && character.job.lastWorkedDay !== day) {
+    const pay = shiftPay(character, 0.75, day);
+    console.log("autopilot shift: paid $", (pay / 100).toFixed(2));
   }
 }
 
@@ -239,6 +254,9 @@ function scanProximity() {
   inShowerZone =
     showerPos !== null &&
     Math.hypot(showerPos.x - controls.position.x, showerPos.z - controls.position.z) < 3;
+  inWorkZone =
+    workPos !== null &&
+    Math.hypot(workPos.x - controls.position.x, workPos.z - controls.position.z) < 3;
   if (nearNpc) {
     hintEl.textContent = `E — talk to ${nearNpc.name}`;
     hintEl.style.display = "block";
@@ -247,6 +265,9 @@ function scanProximity() {
     hintEl.style.display = "block";
   } else if (inShowerZone) {
     hintEl.textContent = "E — shower";
+    hintEl.style.display = "block";
+  } else if (inWorkZone) {
+    hintEl.textContent = "E — workplace";
     hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
@@ -266,7 +287,9 @@ document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
-    if (shower.isOpen()) {
+    if (work.isOpen()) {
+      work.close();
+    } else if (shower.isOpen()) {
       shower.close();
     } else if (store.isOpen()) {
       store.close();
@@ -283,12 +306,17 @@ window.addEventListener("keydown", (e) => {
   if (menu.isOpen() || !booted) return;
   if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
   if (e.code === "KeyE") {
+    if (work.isOpen()) {
+      if (!work.isShiftOpen()) work.close();
+      return; // the shift minigame consumes E itself
+    }
     if (shower.isOpen()) shower.close();
     else if (store.isOpen()) store.close();
     else if (dialogNpc) closeDialog();
     else if (nearNpc) openDialog(nearNpc);
     else if (inStoreZone) store.open();
     else if (inShowerZone) shower.open();
+    else if (inWorkZone) work.open();
   }
 });
 
@@ -359,7 +387,7 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen())
+  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen())
     controls.update(dt);
   renderer.render(scene, camera);
 

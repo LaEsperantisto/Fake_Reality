@@ -124,7 +124,9 @@
       }
       #menu,
       #store,
-      #shower {
+      #shower,
+      #work,
+      #shift {
         position: fixed;
         inset: 0;
         display: flex;
@@ -135,12 +137,16 @@
       }
       #menu[hidden],
       #store[hidden],
-      #shower[hidden] {
+      #shower[hidden],
+      #work[hidden],
+      #shift[hidden] {
         display: none;
       }
       #menu .panel,
       #store .panel,
-      #shower .panel {
+      #shower .panel,
+      #work .panel,
+      #shift .panel {
         color: #fff;
         font: 14px monospace;
         background: #111;
@@ -151,14 +157,18 @@
       }
       #menu h1,
       #store h1,
-      #shower h1 {
+      #shower h1,
+      #work h1,
+      #shift h1 {
         font: 20px monospace;
         margin: 0 0 16px;
         letter-spacing: 2px;
       }
       #menu button,
       #store button,
-      #shower button {
+      #shower button,
+      #work button,
+      #shift button {
         display: block;
         width: 100%;
         font: 14px monospace;
@@ -172,10 +182,13 @@
       }
       #menu button:hover,
       #store button:hover,
-      #shower button:hover {
+      #shower button:hover,
+      #work button:hover,
+      #shift button:hover {
         background: #333;
       }
-      #store .row {
+      #store .row,
+      #work .row {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -185,6 +198,25 @@
       #store button {
         width: auto;
         margin: 0;
+      }
+      #shift-track {
+        position: relative;
+        height: 24px;
+        background: #222;
+        margin: 12px 0;
+      }
+      #shift-zone {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: #22aa55;
+      }
+      #shift-marker {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #fff;
       }
       #shower .text {
         color: #ccc;
@@ -264,6 +296,25 @@
         <h1>SHOWER</h1>
         <p id="shower-text" class="text"></p>
         <button id="shower-close">Step out (E)</button>
+      </div>
+    </div>
+    <div id="work" hidden>
+      <div class="panel">
+        <h1>WORKPLACE</h1>
+        <div id="work-status"></div>
+        <div id="work-list"></div>
+        <button id="work-start">Start shift</button>
+        <button id="work-close">Leave (E)</button>
+      </div>
+    </div>
+    <div id="shift" hidden>
+      <div class="panel">
+        <h1>SHIFT</h1>
+        <p id="shift-info" class="text"></p>
+        <div id="shift-track">
+          <div id="shift-zone"></div>
+          <div id="shift-marker"></div>
+        </div>
       </div>
     </div>
     <script type="module" src="./src/main.js"></script>
