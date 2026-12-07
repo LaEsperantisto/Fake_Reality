@@ -30,6 +30,7 @@ import { createShower } from "./shower.js";
 import { createWork } from "./work.js";
 import { shiftPay } from "./jobs.js";
 import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
+import { chargeRent } from "./money.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -202,6 +203,9 @@ function rollDaily(day) {
     recordGrade(character, kind, 0.75, day);
     console.log("autopilot school:", kind);
   }
+  const rent = chargeRent(character, age, day);
+  if (rent)
+    console.log("rent charged: $", (rent / 100).toFixed(2), "balance $", (character.moneyCents / 100).toFixed(2));
 }
 
 function applyPoliceStop(event) {
