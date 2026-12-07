@@ -60,6 +60,18 @@ _Avoid_: indecent exposure, nudity charge
 One work session for a job, performed at most once per day; pay scales with the quality of the performance.
 _Avoid_: work stint, labour
 
+**Lesson**:
+A school class attended on a school day; its quality becomes a grade.
+_Avoid_: class, period
+
+**Exam**:
+The weekly school test; more rounds and a narrower zone than a lesson; its quality becomes a grade.
+_Avoid_: test, assessment
+
+**Grade point average**:
+The running mean of a Character's lesson and exam qualities; the office-clerk job requires at least 0.70.
+_Avoid_: class average, score
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
