@@ -29,6 +29,7 @@ import { createStore } from "./store.js";
 import { createShower } from "./shower.js";
 import { createWork } from "./work.js";
 import { shiftPay } from "./jobs.js";
+import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -63,6 +64,9 @@ let inShowerZone = false;
 let work = null;
 let workPos = null;
 let inWorkZone = false;
+let school = null;
+let schoolPos = null;
+let inSchoolZone = false;
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -132,6 +136,12 @@ async function bootWorld({ sex, race, seed }) {
     getAge: () => ageYearsOf(character, clock),
     getDay: dayIndex,
   });
+  schoolPos = { x: start - city.pitch, z: start };
+  school = createSchool({
+    character,
+    getAge: () => ageYearsOf(character, clock),
+    getDay: dayIndex,
+  });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
@@ -142,7 +152,7 @@ async function bootWorld({ sex, race, seed }) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work };
+  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work, school };
   booted = true;
 }
 
@@ -186,6 +196,11 @@ function rollDaily(day) {
   if (character.job && clock.autopilot && character.job.lastWorkedDay !== day) {
     const pay = shiftPay(character, 0.75, day);
     console.log("autopilot shift: paid $", (pay / 100).toFixed(2));
+  }
+  if (clock.autopilot && schoolOpen(age, day) && character.school?.lastDay !== day) {
+    const kind = isExamDay(day) ? "exam" : "lesson";
+    recordGrade(character, kind, 0.75, day);
+    console.log("autopilot school:", kind);
   }
 }
 
@@ -257,6 +272,9 @@ function scanProximity() {
   inWorkZone =
     workPos !== null &&
     Math.hypot(workPos.x - controls.position.x, workPos.z - controls.position.z) < 3;
+  inSchoolZone =
+    schoolPos !== null &&
+    Math.hypot(schoolPos.x - controls.position.x, schoolPos.z - controls.position.z) < 3;
   if (nearNpc) {
     hintEl.textContent = `E — talk to ${nearNpc.name}`;
     hintEl.style.display = "block";
@@ -268,6 +286,9 @@ function scanProximity() {
     hintEl.style.display = "block";
   } else if (inWorkZone) {
     hintEl.textContent = "E — workplace";
+    hintEl.style.display = "block";
+  } else if (inSchoolZone) {
+    hintEl.textContent = "E — school";
     hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
@@ -289,6 +310,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
     if (work.isOpen()) {
       work.close();
+    } else if (school.isOpen()) {
+      school.close();
     } else if (shower.isOpen()) {
       shower.close();
     } else if (store.isOpen()) {
@@ -310,6 +333,10 @@ window.addEventListener("keydown", (e) => {
       if (!work.isShiftOpen()) work.close();
       return; // the shift minigame consumes E itself
     }
+    if (school.isOpen()) {
+      if (!school.isLessonOpen()) school.close();
+      return; // the lesson minigame consumes E itself
+    }
     if (shower.isOpen()) shower.close();
     else if (store.isOpen()) store.close();
     else if (dialogNpc) closeDialog();
@@ -317,6 +344,7 @@ window.addEventListener("keydown", (e) => {
     else if (inStoreZone) store.open();
     else if (inShowerZone) shower.open();
     else if (inWorkZone) work.open();
+    else if (inSchoolZone) school.open();
   }
 });
 
@@ -387,7 +415,7 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen())
+  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen())
     controls.update(dt);
   renderer.render(scene, camera);
 

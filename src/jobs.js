@@ -8,10 +8,17 @@ export const JOBS = [
   { id: "bagger", name: "Bagger", minAge: 16, wageCentsPerHour: 900, shiftHours: 6 },
   { id: "cashier", name: "Cashier", minAge: 16, wageCentsPerHour: 1100, shiftHours: 6 },
   { id: "janitor", name: "Janitor", minAge: 18, wageCentsPerHour: 1300, shiftHours: 8 },
-  { id: "clerk", name: "Office clerk", minAge: 18, wageCentsPerHour: 1800, shiftHours: 8 },
+  { id: "clerk", name: "Office clerk", minAge: 18, minGpa: 0.7, wageCentsPerHour: 1800, shiftHours: 8 },
 ];
 
 export const jobById = (id) => JOBS.find((job) => job.id === id);
+
+// Eligibility: age minimum everywhere, grade point average for the clerk job.
+export function canApply(character, job, age) {
+  if (age < job.minAge) return false;
+  if (job.minGpa && (character.school?.gpa ?? 0) < job.minGpa) return false;
+  return true;
+}
 
 export function applyJob(character, id, day) {
   const job = jobById(id);

@@ -2,85 +2,8 @@
 // With autopilot on, shifts resolve without the minigame (main.js rollDaily
 // pays them); the board and minigame are the manual path. DOM only.
 
-import { JOBS, jobById, applyJob, shiftPay } from "./jobs.js";
-import { ageYearsOf } from "./character.js";
-
-const ROUNDS = 4;
-const ZONE_WIDTH = 20;
-
-// One compressed shift: a marker sweeps a track and the player locks it in
-// the green zone; quality is the share of locked rounds that hit.
-function createShiftGame({ onDone }) {
-  const root = document.getElementById("shift");
-  const marker = document.getElementById("shift-marker");
-  const zone = document.getElementById("shift-zone");
-  const info = document.getElementById("shift-info");
-  let pos = 0;
-  let dir = 1;
-  let zoneStart = 40;
-  let round = 0;
-  let hits = 0;
-  let timer = null;
-
-  function open() {
-    pos = 0;
-    dir = 1;
-    round = 0;
-    hits = 0;
-    moveZone();
-    info.textContent = `Lock the marker in the green zone (1/${ROUNDS})`;
-    root.hidden = false;
-    timer = setInterval(() => {
-      pos += dir * 1.6;
-      if (pos >= 100) {
-        pos = 100;
-        dir = -1;
-      } else if (pos <= 0) {
-        pos = 0;
-        dir = 1;
-      }
-      marker.style.left = `${pos}%`;
-    }, 16);
-  }
-
-  function moveZone() {
-    zoneStart = 5 + Math.floor(Math.random() * (100 - ZONE_WIDTH - 10));
-    zone.style.left = `${zoneStart}%`;
-    zone.style.width = `${ZONE_WIDTH}%`;
-  }
-
-  function lock() {
-    if (root.hidden) return;
-    if (pos >= zoneStart && pos <= zoneStart + ZONE_WIDTH) hits += 1;
-    round += 1;
-    if (round >= ROUNDS) {
-      finish();
-      return;
-    }
-    moveZone();
-    info.textContent = `Lock the marker in the green zone (${round + 1}/${ROUNDS})`;
-  }
-
-  function finish() {
-    clearInterval(timer);
-    timer = null;
-    root.hidden = true;
-    onDone(hits / ROUNDS);
-  }
-
-  function cancel() {
-    clearInterval(timer);
-    timer = null;
-    root.hidden = true;
-  }
-
-  window.addEventListener("keydown", (e) => {
-    if (root.hidden) return;
-    if (e.code === "KeyE" || e.code === "Space") lock();
-  });
-
-  return { open, cancel, isOpen: () => !root.hidden };
-}
+import { JOBS, jobById, canApply, applyJob, shiftPay } from "./jobs.js";
+import { createTimingGame } from "./minigame.js";
 
 export function createWork({ character, getAge, getDay }) {
   const board = document.getElementById("work");
@@ -89,7 +12,8 @@ export function createWork({ character, getAge, getDay }) {
   const startBtn = document.getElementById("work-start");
   document.getElementById("work-close").addEventListener("click", close);
 
-  const game = createShiftGame({
+  const game = createTimingGame({
+    getSpec: () => ({ rounds: 4, zoneWidth: 20, title: "SHIFT" }),
     onDone: (quality) => {
       const pay = shiftPay(character, quality, getDay());
       console.log("shift worked: quality", quality, "paid $", (pay / 100).toFixed(2));
@@ -113,7 +37,7 @@ export function createWork({ character, getAge, getDay }) {
         name.textContent = `${job.name} — $${(job.wageCentsPerHour / 100).toFixed(2)}/h, ${job.shiftHours}h`;
         const btn = document.createElement("button");
         btn.textContent = "Apply";
-        btn.disabled = getAge() < job.minAge;
+        btn.disabled = !canApply(character, job, getAge());
         btn.addEventListener("click", () => {
           applyJob(character, job.id, getDay());
           refresh();
@@ -125,8 +49,7 @@ export function createWork({ character, getAge, getDay }) {
     }
     const job = jobById(character.job.id);
     statusEl.textContent = `${job.name} — $${(job.wageCentsPerHour / 100).toFixed(2)}/h, ${job.shiftHours}h shift`;
-    const worked = character.job.lastWorkedDay === getDay();
-    startBtn.hidden = worked;
+    startBtn.hidden = character.job.lastWorkedDay === getDay();
     startBtn.textContent = "Start shift";
   }
 

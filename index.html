@@ -122,11 +122,7 @@
         margin-right: 6px;
         cursor: pointer;
       }
-      #menu,
-      #store,
-      #shower,
-      #work,
-      #shift {
+      .overlay {
         position: fixed;
         inset: 0;
         display: flex;
@@ -135,18 +131,10 @@
         background: rgba(0, 0, 0, 0.78);
         z-index: 10;
       }
-      #menu[hidden],
-      #store[hidden],
-      #shower[hidden],
-      #work[hidden],
-      #shift[hidden] {
+      .overlay[hidden] {
         display: none;
       }
-      #menu .panel,
-      #store .panel,
-      #shower .panel,
-      #work .panel,
-      #shift .panel {
+      .overlay .panel {
         color: #fff;
         font: 14px monospace;
         background: #111;
@@ -155,20 +143,12 @@
         padding: 24px 28px;
         min-width: 280px;
       }
-      #menu h1,
-      #store h1,
-      #shower h1,
-      #work h1,
-      #shift h1 {
+      .overlay h1 {
         font: 20px monospace;
         margin: 0 0 16px;
         letter-spacing: 2px;
       }
-      #menu button,
-      #store button,
-      #shower button,
-      #work button,
-      #shift button {
+      .overlay button {
         display: block;
         width: 100%;
         font: 14px monospace;
@@ -180,15 +160,10 @@
         margin: 6px 0;
         cursor: pointer;
       }
-      #menu button:hover,
-      #store button:hover,
-      #shower button:hover,
-      #work button:hover,
-      #shift button:hover {
+      .overlay button:hover {
         background: #333;
       }
-      #store .row,
-      #work .row {
+      .row {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -199,26 +174,26 @@
         width: auto;
         margin: 0;
       }
-      #shift-track {
+      .track {
         position: relative;
         height: 24px;
         background: #222;
         margin: 12px 0;
       }
-      #shift-zone {
+      .track .zone {
         position: absolute;
         top: 0;
         bottom: 0;
         background: #22aa55;
       }
-      #shift-marker {
+      .track .marker {
         position: absolute;
         top: 0;
         bottom: 0;
         width: 4px;
         background: #fff;
       }
-      #shower .text {
+      .overlay .text {
         color: #ccc;
         white-space: pre-wrap;
       }
@@ -262,7 +237,7 @@
         <button id="dlg-close">Close (Esc)</button>
       </div>
     </div>
-    <div id="menu" hidden>
+    <div id="menu" class="overlay" hidden>
       <div class="panel">
         <h1 id="menu-title">FAKE REALITY</h1>
         <button id="menu-start">New World</button>
@@ -283,7 +258,7 @@
         </div>
       </div>
     </div>
-    <div id="store" hidden>
+    <div id="store" class="overlay" hidden>
       <div class="panel">
         <h1>CLOTHING STORE</h1>
         <div id="store-money"></div>
@@ -291,14 +266,14 @@
         <button id="store-close">Leave (E)</button>
       </div>
     </div>
-    <div id="shower" hidden>
+    <div id="shower" class="overlay" hidden>
       <div class="panel">
         <h1>SHOWER</h1>
         <p id="shower-text" class="text"></p>
         <button id="shower-close">Step out (E)</button>
       </div>
     </div>
-    <div id="work" hidden>
+    <div id="work" class="overlay" hidden>
       <div class="panel">
         <h1>WORKPLACE</h1>
         <div id="work-status"></div>
@@ -307,14 +282,13 @@
         <button id="work-close">Leave (E)</button>
       </div>
     </div>
-    <div id="shift" hidden>
+    <div id="school" class="overlay" hidden>
       <div class="panel">
-        <h1>SHIFT</h1>
-        <p id="shift-info" class="text"></p>
-        <div id="shift-track">
-          <div id="shift-zone"></div>
-          <div id="shift-marker"></div>
-        </div>
+        <h1>SCHOOL</h1>
+        <div id="school-status"></div>
+        <div id="school-list"></div>
+        <button id="school-attend">Attend lesson</button>
+        <button id="school-close">Leave (E)</button>
       </div>
     </div>
     <script type="module" src="./src/main.js"></script>
