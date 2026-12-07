@@ -8,11 +8,11 @@ export const DATE_BOND = 70;
 export const PREGNANCY_DAYS = 270;
 export const FERTILE = [18, 45];
 
-// Deterministic 0..1 per (seed, day, salt) so a world replays identically.
 export function hash01(seed, day, salt) {
-  let h = seed * 373 + day * 91 + salt * 17;
-  h = (h ^ (h >> 13)) * 127;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  let h = (seed * 373 + day * 91 + salt * 17) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = Math.imul(h ^ (h >>> 16), 2246822519);
+  return (h >>> 0) / 4294967296;
 }
 
 export function canDate(character, rel, age) {
