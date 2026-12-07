@@ -28,11 +28,11 @@ const SCHOOL_START = 8;
 const SCHOOL_END = 15;
 const LEAVE_BUFFER_H = 0.05; // ≈3 min padding around the walk
 
-const FIRST_NAMES = [
+export const FIRST_NAMES = [
   "Ada", "Bo", "Cleo", "Dev", "Eshe", "Farid", "Greta", "Hana", "Idris", "Juno",
   "Kofi", "Lena", "Marco", "Nia", "Omar", "Pilar", "Quinn", "Rosa", "Sam", "Tara",
 ];
-const LAST_NAMES = [
+export const LAST_NAMES = [
   "Abebe", "Bakker", "Costa", "Diallo", "Eriksen", "Fuentes", "Gallagher", "Haddad",
   "Ito", "Jansen", "Kowalski", "Lund", "Mbeki", "Novak", "Okafor", "Prieto",
   "Quist", "Rivera", "Sato", "Tanaka",

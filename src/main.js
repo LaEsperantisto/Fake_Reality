@@ -20,7 +20,7 @@ import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
 import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } from "./controls.js";
 import { generateNpcs, npcPositionAt } from "./npcs.js";
-import { createSocial, relation, talk, bondStage } from "./social.js";
+import { createSocial, relation, talk, bondStage, adjustBond } from "./social.js";
 import { dailyStopRoll, dailyIndecencyRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
@@ -31,6 +31,7 @@ import { createWork } from "./work.js";
 import { shiftPay } from "./jobs.js";
 import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
 import { chargeRent } from "./money.js";
+import { canDate, canPropose, marry, divorce, conceptionRoll, childName, childSex, PREGNANCY_DAYS } from "./family.js";
 
 const params = new URLSearchParams(location.search);
 
@@ -78,6 +79,10 @@ const dlg = {
   bondN: document.getElementById("dlg-bond-n"),
   bond: document.getElementById("dlg-bond"),
 };
+const dateBtn = document.getElementById("dlg-date");
+const proposeBtn = document.getElementById("dlg-propose");
+const divorceBtn = document.getElementById("dlg-divorce");
+const statusEl = document.getElementById("dlg-status");
 const settings = defaultSettings();
 const menu = createMenu({
   settings,
@@ -206,6 +211,23 @@ function rollDaily(day) {
   const rent = chargeRent(character, age, day);
   if (rent)
     console.log("rent charged: $", (rent / 100).toFixed(2), "balance $", (character.moneyCents / 100).toFixed(2));
+  const partnerId = character.spouse?.npcId ?? character.partner;
+  if (character.sex === "female" && !character.pregnancy && partnerId) {
+    const rel = relation(social, partnerId);
+    if (conceptionRoll({ seed: worldSeed, day, bond: rel.bond, age })) {
+      character.pregnancy = { dueDay: day + PREGNANCY_DAYS, partnerId };
+      console.log("pregnancy: due day", character.pregnancy.dueDay);
+    }
+  }
+  if (character.pregnancy && day >= character.pregnancy.dueDay) {
+    character.pregnancy = null;
+    (character.children ??= []).push({
+      name: childName(worldSeed, day),
+      sex: childSex(worldSeed, day),
+      bornDay: day,
+    });
+    console.log("birth:", character.children.at(-1).name);
+  }
 }
 
 function applyPoliceStop(event) {
@@ -230,6 +252,17 @@ function applyPoliceStop(event) {
   }
 }
 
+const npcName = (id) => npcs.find((n) => n.id === id)?.name ?? id;
+
+function familyStatus() {
+  const parts = [];
+  if (character.spouse) parts.push(`Married to ${npcName(character.spouse.npcId)}`);
+  else if (character.partner) parts.push(`Dating ${npcName(character.partner)}`);
+  if (character.pregnancy) parts.push(`Pregnancy due day ${character.pregnancy.dueDay}`);
+  if (character.children?.length) parts.push(`Children: ${character.children.length}`);
+  return parts.join(" · ");
+}
+
 function refreshDialog() {
   if (!dialogNpc) return;
   const rel = relation(social, dialogNpc.id);
@@ -239,6 +272,11 @@ function refreshDialog() {
   dlg.trust.style.width = `${rel.trust}%`;
   dlg.bondN.textContent = rel.bond.toFixed(0);
   dlg.bond.style.width = `${rel.bond}%`;
+  const age = ageYearsOf(character, clock);
+  dateBtn.hidden = !canDate(character, rel, age);
+  proposeBtn.hidden = !canPropose(character, age);
+  divorceBtn.hidden = !character.spouse;
+  statusEl.textContent = familyStatus();
 }
 
 function openDialog(npc) {
@@ -307,6 +345,27 @@ document.getElementById("dlg-talk").addEventListener("click", () => {
     "talk:", dialogNpc.name, JSON.stringify(result),
     JSON.stringify(relation(social, dialogNpc.id))
   );
+});
+dateBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  character.partner = dialogNpc.id;
+  adjustBond(social, dialogNpc.id, 10);
+  console.log("dating:", dialogNpc.name);
+  closeDialog();
+});
+proposeBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  marry(character, dialogNpc.id, dayIndex());
+  adjustBond(social, dialogNpc.id, 10);
+  console.log("married:", dialogNpc.name);
+  closeDialog();
+});
+divorceBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  divorce(character);
+  adjustBond(social, dialogNpc.id, -30);
+  console.log("divorced:", dialogNpc.name);
+  closeDialog();
 });
 document.getElementById("dlg-close").addEventListener("click", closeDialog);
 

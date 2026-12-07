@@ -52,6 +52,11 @@ export function createCharacter({ sex, race, name = "", birthGameTime = 0 }) {
     birthGameTime,
     stats: { ...STAT_DEFAULTS },
     moneyCents: 0,
+    partner: null,
+    spouse: null,
+    children: [],
+    pregnancy: null,
+    lastRentDay: -1,
   };
 }
 
@@ -90,6 +95,11 @@ export function serialize(character) {
     birthGameTime: character.birthGameTime,
     stats: { ...character.stats },
     moneyCents: character.moneyCents,
+    partner: character.partner ?? null,
+    spouse: character.spouse ?? null,
+    children: character.children ?? [],
+    pregnancy: character.pregnancy ?? null,
+    lastRentDay: character.lastRentDay ?? -1,
   };
 }
 
@@ -102,5 +112,10 @@ export function deserialize(saved) {
   });
   ch.stats = { ...saved.stats };
   ch.moneyCents = saved.moneyCents;
+  ch.partner = saved.partner ?? null;
+  ch.spouse = saved.spouse ?? null;
+  ch.children = saved.children ?? [];
+  ch.pregnancy = saved.pregnancy ?? null;
+  ch.lastRentDay = saved.lastRentDay ?? -1;
   return ch;
 }
