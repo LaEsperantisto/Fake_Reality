@@ -31,6 +31,7 @@ import { createWork } from "./work.js";
 import { shiftPay } from "./jobs.js";
 import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
 import { chargeRent } from "./money.js";
+import { deathRoll } from "./death.js";
 import { canDate, canPropose, marry, divorce, conceptionRoll, childName, childSex, PREGNANCY_DAYS } from "./family.js";
 
 const params = new URLSearchParams(location.search);
@@ -56,6 +57,7 @@ let controls = null;
 let npcs = [];
 let npcRigs = [];
 let booted = false;
+let dead = false;
 let worldSeed = 12345;
 let store = null;
 let storePos = null;
@@ -83,6 +85,9 @@ const dateBtn = document.getElementById("dlg-date");
 const proposeBtn = document.getElementById("dlg-propose");
 const divorceBtn = document.getElementById("dlg-divorce");
 const statusEl = document.getElementById("dlg-status");
+const obituaryEl = document.getElementById("obituary");
+const obitBody = document.getElementById("obit-body");
+const obitMenu = document.getElementById("obit-menu");
 const settings = defaultSettings();
 const menu = createMenu({
   settings,
@@ -93,6 +98,8 @@ const menu = createMenu({
   },
   onBegin: async (choice) => {
     await bootWorld(choice);
+    dead = false;
+    obituaryEl.hidden = true;
     startClock(clock);
     menu.hide();
   },
@@ -228,6 +235,7 @@ function rollDaily(day) {
     });
     console.log("birth:", character.children.at(-1).name);
   }
+  if (!dead && deathRoll({ seed: worldSeed, day, age })) die();
 }
 
 function applyPoliceStop(event) {
@@ -261,6 +269,33 @@ function familyStatus() {
   if (character.pregnancy) parts.push(`Pregnancy due day ${character.pregnancy.dueDay}`);
   if (character.children?.length) parts.push(`Children: ${character.children.length}`);
   return parts.join(" · ");
+}
+
+function die() {
+  dead = true;
+  stopClock(clock);
+  if (dialogNpc) closeDialog();
+  const age = Math.floor(ageYearsOf(character, clock));
+  const lines = [
+    `${character.name} — ${character.sex}, ${character.race}`,
+    `Died at ${age} on ${gameDate(clock).toISOString().slice(0, 10)}`,
+    `Money at death: $${(character.moneyCents / 100).toFixed(2)}`,
+  ];
+  if (character.spouse) lines.push(`Married to ${npcName(character.spouse.npcId)}`);
+  else if (character.partner) lines.push(`Dating ${npcName(character.partner)}`);
+  else lines.push("Never married");
+  lines.push(
+    character.children?.length ? `Children: ${character.children.length}` : "No children"
+  );
+  obitBody.replaceChildren(
+    ...lines.map((t) => {
+      const p = document.createElement("p");
+      p.textContent = t;
+      return p;
+    })
+  );
+  obituaryEl.hidden = false;
+  console.log("death: age", age);
 }
 
 function refreshDialog() {
@@ -367,9 +402,14 @@ divorceBtn.addEventListener("click", () => {
   console.log("divorced:", dialogNpc.name);
   closeDialog();
 });
+obitMenu.addEventListener("click", () => {
+  obituaryEl.hidden = true;
+  menu.showMain();
+});
 document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
+  if (dead) return;
   if (e.code === "Escape") {
     if (work.isOpen()) {
       work.close();
@@ -453,7 +493,7 @@ function frame(now) {
   const dt = Math.min(dtMs, 100) / 1000;
 
   const uiOpen = menu.isOpen();
-  if (booted && !uiOpen) {
+  if (booted && !uiOpen && !dead) {
     const interval = tickClock(clock, dtMs);
     const day = dayIndex();
     if (day !== lastDay) {
@@ -478,7 +518,7 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (booted && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen())
+  if (booted && !dead && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen())
     controls.update(dt);
   renderer.render(scene, camera);
 
