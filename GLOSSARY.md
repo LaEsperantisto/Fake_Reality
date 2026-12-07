@@ -76,6 +76,18 @@ _Avoid_: class average, score
 The weekly housing charge for an adult Character; due every seventh day and owed even into debt.
 _Avoid_: landlord fee, upkeep
 
+**Marriage**:
+The union of a Character with an NPC partner; opens the pregnancy path and the divorce action.
+_Avoid_: wedding (as a state), union
+
+**Divorce**:
+Ending a marriage; the bond with the ex-spouse takes a hit.
+_Avoid_: split
+
+**Pregnancy**:
+A female Character's gestation after conception; lasts 270 days and ends in a birth recorded on the Character.
+_Avoid_: baby bump
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
