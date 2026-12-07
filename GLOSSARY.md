@@ -88,6 +88,14 @@ _Avoid_: split
 A female Character's gestation after conception; lasts 270 days and ends in a birth recorded on the Character.
 _Avoid_: baby bump
 
+**Death**:
+The end of a Character's life: a daily mortality roll that begins at 60 and rises with age. A World Clock stops when it fires.
+_Avoid_: passing, kicking the bucket
+
+**Obituary**:
+The summary shown at a Character's Death: age at death, money, partner and children.
+_Avoid_: obit (as a UI surface), death screen
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
