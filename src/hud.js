@@ -29,6 +29,9 @@ export function createHud(needKeys) {
   const lifeLine = document.createElement("div");
   lifeLine.className = "line";
   root.append(clockLine, lifeLine);
+  const objLine = document.createElement("div");
+  objLine.className = "line obj";
+  root.append(objLine);
 
   const bars = {};
   for (const key of needKeys) {
@@ -49,12 +52,13 @@ export function createHud(needKeys) {
     bars[key] = { fill, val };
   }
 
-  function update({ clock, character, needs, age }) {
+  function update({ clock, character, needs, age, objective }) {
     const date = gameDate(clock);
     const iso = date.toISOString();
     clockLine.textContent = `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` +
       (clock.autopilot ? "  [autopilot]" : clock.running ? "" : "  [paused]");
     lifeLine.textContent = `Age ${age.toFixed(1)}  ${money(character.moneyCents)}`;
+    objLine.textContent = objective ?? "";
     for (const key of needKeys) {
       const v = needs[key];
       bars[key].fill.style.width = `${v}%`;

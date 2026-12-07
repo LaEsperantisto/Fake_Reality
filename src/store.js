@@ -4,10 +4,28 @@
 
 import { CATALOG, buyItem, equipItem, unequipSlot } from "./wardrobe.js";
 import { trySpend } from "./character.js";
+import { satisfy } from "./needs.js";
 
 const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
 
-export function createStore({ character, wardrobe, nudityAllowed }) {
+
+// Consumables bought and used at the counter: relief for the Needs the home
+// and the shower do not cover.
+export const CONSUMABLES = [
+  { id: "meal", name: "Meal", priceCents: 900, need: "hunger", amount: 60 },
+  { id: "snack", name: "Snack", priceCents: 400, need: "hunger", amount: 30 },
+  { id: "water", name: "Water", priceCents: 300, need: "thirst", amount: 45 },
+  {
+    id: "coffee",
+    name: "Coffee",
+    priceCents: 500,
+    need: "thirst",
+    amount: 20,
+    extraNeed: "energy",
+    extraAmount: 20,
+  },
+];
+export function createStore({ character, wardrobe, nudityAllowed, needs }) {
   const root = document.getElementById("store");
   const moneyEl = document.getElementById("store-money");
   const listEl = document.getElementById("store-list");
@@ -57,6 +75,23 @@ export function createStore({ character, wardrobe, nudityAllowed }) {
           refresh();
         });
       }
+      row.append(name, btn);
+      listEl.append(row);
+    }
+    for (const item of CONSUMABLES) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const name = document.createElement("span");
+      name.textContent = `${item.name} — ${item.need} +${item.amount}`;
+      const btn = document.createElement("button");
+      btn.textContent = `Buy & use ${dollars(item.priceCents)}`;
+      btn.disabled = character.moneyCents < item.priceCents;
+      btn.addEventListener("click", () => {
+        if (!trySpend(character, item.priceCents)) return;
+        satisfy(needs, item.need, item.amount);
+        if (item.extraNeed) satisfy(needs, item.extraNeed, item.extraAmount);
+        refresh();
+      });
       row.append(name, btn);
       listEl.append(row);
     }

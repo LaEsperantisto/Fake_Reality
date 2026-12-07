@@ -14,7 +14,7 @@ import * as THREE from "three";
 
 import { createClock, start as startClock, stop as stopClock, tick as tickClock, setAutopilot, haltAutopilot, gameDate, DAY_MS } from "./clock.js";
 import { createCharacter, ageYearsOf, RACE_SKIN, addMoney, adjustStat } from "./character.js";
-import { createNeeds, updateNeeds, NEED_KEYS } from "./needs.js";
+import { createNeeds, updateNeeds, satisfy, NEED_KEYS } from "./needs.js";
 import { createSchedule, seedLifeEvents, scheduleEvent, dueEvents, isMajorEvent, defaultSettings } from "./events.js";
 import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
@@ -24,7 +24,7 @@ import { createSocial, relation, talk, bondStage, adjustBond } from "./social.js
 import { dailyStopRoll, dailyIndecencyRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
-import { createWardrobe, equipItem, isNude } from "./wardrobe.js";
+import { createWardrobe, equipItem, unequipSlot, isNude, itemById } from "./wardrobe.js";
 import { createStore } from "./store.js";
 import { createShower } from "./shower.js";
 import { createWork } from "./work.js";
@@ -32,6 +32,7 @@ import { shiftPay } from "./jobs.js";
 import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
 import { chargeRent } from "./money.js";
 import { deathRoll } from "./death.js";
+import { serializeWorld, deserializeWorld, listWorlds, saveWorld, loadWorld, deleteWorld } from "./world.js";
 import { canDate, canPropose, marry, divorce, conceptionRoll, childName, childSex, PREGNANCY_DAYS } from "./family.js";
 
 const params = new URLSearchParams(location.search);
@@ -51,6 +52,7 @@ const wardrobe = createWardrobe();
 
 // World contents are built when the player finishes character creation.
 let city = null;
+let cityGroup = null;
 let character = null;
 let rig = null;
 let controls = null;
@@ -71,6 +73,11 @@ let inWorkZone = false;
 let school = null;
 let schoolPos = null;
 let inSchoolZone = false;
+let inHomeZone = false;
+let homePos = null;
+let editOpen = false;
+let poiMarkers = null;
+const orbit = { yaw: 0.8, pitch: 0.35, dist: 4 };
 const hintEl = document.getElementById("hint");
 const dialogEl = document.getElementById("dialog");
 const dlg = {
@@ -88,6 +95,12 @@ const statusEl = document.getElementById("dlg-status");
 const obituaryEl = document.getElementById("obituary");
 const obitBody = document.getElementById("obit-body");
 const obitMenu = document.getElementById("obit-menu");
+const obitHeir = document.getElementById("obit-heir");
+const wardrobeEl = document.getElementById("wardrobe");
+const wardrobeList = document.getElementById("wardrobe-list");
+const homeEl = document.getElementById("home");
+const homeStatus = document.getElementById("home-status");
+const helpEl = document.getElementById("help");
 const settings = defaultSettings();
 const menu = createMenu({
   settings,
@@ -102,7 +115,13 @@ const menu = createMenu({
     obituaryEl.hidden = true;
     startClock(clock);
     menu.hide();
+    saveCurrentWorld();
   },
+  onEditCharacter: () => openEdit(),
+  onSave: () => saveCurrentWorld(),
+  getWorlds: () => listWorlds(),
+  onLoadWorld: (id) => loadFromWorld(id),
+  onDeleteWorld: (id) => deleteWorld(id),
   onResume: () => resume(),
   onNudity: (on) => {
     if (!on && isNude(wardrobe)) {
@@ -118,12 +137,21 @@ function resume() {
 }
 
 // Build the World for the chosen Character: city, model, controls, NPCs.
-async function bootWorld({ sex, race, seed }) {
+async function bootWorld({ sex, race, seed }, loaded = null) {
   city = generateCity({ seed });
-  scene.add(buildCityGroup(city));
-  character = createCharacter({ sex, race });
-  character.moneyCents = 5000; // starting cash so the store is reachable before work
-  seedLifeEvents(schedule, character);
+  cityGroup = buildCityGroup(city);
+  scene.add(cityGroup);
+  character = loaded?.character ?? createCharacter({ sex, race });
+  if (loaded) {
+    Object.assign(clock, loaded.clock);
+    Object.assign(schedule, loaded.schedule);
+    Object.assign(needs, loaded.needs);
+    Object.assign(wardrobe, loaded.wardrobe);
+    Object.assign(social, loaded.social);
+  } else {
+    character.moneyCents = 5000; // starting cash so the store is reachable before work
+    seedLifeEvents(schedule, character);
+  }
   const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
   const assets = await loadCharacterAssets(modelUrl);
   rig = createRigFromAssets({ scene, assets, tone: RACE_SKIN[race] ?? "light" });
@@ -135,6 +163,7 @@ async function bootWorld({ sex, race, seed }) {
   store = createStore({
     character,
     wardrobe,
+    needs,
     nudityAllowed: () => settings.nudity,
   });
   showerPos = { x: start, z: start + city.pitch };
@@ -143,6 +172,23 @@ async function bootWorld({ sex, race, seed }) {
     getSex: () => character.sex,
     isExplicit: () => settings.nudity,
   });
+  homePos = { x: start, z: start };
+  poiMarkers = new THREE.Group();
+  for (const [x, z, color] of [
+    [storePos.x, storePos.z, 0x7fb4ff],
+    [showerPos.x, showerPos.z, 0x59d6d0],
+    [workPos.x, workPos.z, 0x6fcf6f],
+    [schoolPos.x, schoolPos.z, 0xb07fd6],
+    [homePos.x, homePos.z, 0xf0f0f0],
+  ]) {
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.7, 2.2, 10),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    cone.position.set(x, 4, z);
+    poiMarkers.add(cone);
+  }
+  scene.add(poiMarkers);
   workPos = { x: start + city.pitch, z: start + city.pitch };
   work = createWork({
     character,
@@ -169,6 +215,33 @@ async function bootWorld({ sex, race, seed }) {
   booted = true;
 }
 
+function teardownWorld() {
+  if (cityGroup) scene.remove(cityGroup);
+  if (rig?.group) scene.remove(rig.group);
+  for (const n of npcRigs) scene.remove(n.group);
+  if (poiMarkers) scene.remove(poiMarkers);
+  poiMarkers = null;
+  cityGroup = null;
+  rig = null;
+  npcRigs = [];
+}
+
+function saveCurrentWorld() {
+  const blob = serializeWorld({ worldSeed, character, clock, schedule, needs, wardrobe, social });
+  const label = `${character.name || "Unnamed"} · age ${Math.floor(ageYearsOf(character, clock))} · ${gameDate(clock).toISOString().slice(0, 10)}`;
+  saveWorld(`w${worldSeed}`, label, blob);
+}
+
+async function loadFromWorld(id) {
+  const blob = loadWorld(id);
+  if (!blob) return;
+  const w = deserializeWorld(blob);
+  teardownWorld();
+  await bootWorld({ sex: w.character.sex, race: w.character.race, seed: w.worldSeed }, w);
+  dead = false;
+  obituaryEl.hidden = true;
+  startClock(clock);
+}
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Proximity dialogue: the nearest NPC within TALK_RADIUS gets an E prompt;
@@ -271,6 +344,25 @@ function familyStatus() {
   return parts.join(" · ");
 }
 
+function currentObjective() {
+  const age = ageYearsOf(character, clock);
+  const day = dayIndex();
+  if (needs.hunger < 25) return "Hungry: buy a meal at the store (blue beacon, east).";
+  if (needs.thirst < 25) return "Thirsty: buy water at the store (blue beacon, east).";
+  if (needs.bladder < 25) return "Bathroom needed: go home (white beacon, where you began).";
+  if (needs.energy < 25) return "Exhausted: nap at home (white beacon).";
+  if (needs.hygiene < 25) return "Dirty: shower (cyan beacon, south).";
+  if (character.moneyCents < 0) return "In debt: work shifts at the workplace (green beacon, east).";
+  if (age < 6) return "Childhood: explore the city. School opens at 6.";
+  if (age < 18) {
+    return schoolOpen(age, day)
+      ? "Studying: press E at the school (purple beacon, west) for lessons."
+      : "School closed: explore, or return when it opens.";
+  }
+  if (!character.job) return "Jobless: press E at the workplace (green beacon, east) to work shifts.";
+  return "Work pays: press E at the workplace (green beacon, east) to start a shift.";
+}
+
 function die() {
   dead = true;
   stopClock(clock);
@@ -295,6 +387,7 @@ function die() {
     })
   );
   obituaryEl.hidden = false;
+  obitHeir.hidden = !(character.children?.length);
   console.log("death: age", age);
 }
 
@@ -352,6 +445,9 @@ function scanProximity() {
   inSchoolZone =
     schoolPos !== null &&
     Math.hypot(schoolPos.x - controls.position.x, schoolPos.z - controls.position.z) < 3;
+  inHomeZone =
+    homePos !== null &&
+    Math.hypot(homePos.x - controls.position.x, homePos.z - controls.position.z) < 3;
   if (nearNpc) {
     hintEl.textContent = `E — talk to ${nearNpc.name}`;
     hintEl.style.display = "block";
@@ -367,6 +463,8 @@ function scanProximity() {
   } else if (inSchoolZone) {
     hintEl.textContent = "E — school";
     hintEl.style.display = "block";
+  } else if (inHomeZone) {
+    hintEl.textContent = "E — home (nap, bathroom).";
   } else {
     hintEl.style.display = "none";
   }
@@ -406,15 +504,108 @@ obitMenu.addEventListener("click", () => {
   obituaryEl.hidden = true;
   menu.showMain();
 });
+obitHeir.addEventListener("click", () => {
+  const heir = [...character.children].sort((a, b) => a.bornDay - b.bornDay)[0];
+  const estate = character.moneyCents;
+  const heirBirth = clock.gameTime - (dayIndex() - heir.bornDay) * DAY_MS;
+  character = createCharacter({
+    sex: heir.sex,
+    race: character.race,
+    name: heir.name,
+    birthGameTime: heirBirth,
+  });
+  character.moneyCents = estate;
+  Object.assign(needs, createNeeds());
+  Object.assign(wardrobe, createWardrobe());
+  dead = false;
+  saveCurrentWorld();
+  loadFromWorld(`w${worldSeed}`);
+});
+function refreshEditList() {
+  wardrobeList.replaceChildren();
+  for (const id of wardrobe.owned) {
+    const item = itemById(id);
+    const row = document.createElement("div");
+    row.className = "row";
+    const name = document.createElement("span");
+    name.textContent = `${item.name} (${item.slot})`;
+    const btn = document.createElement("button");
+    if (wardrobe.equipped[item.slot] === id) {
+      const blocked = (item.slot === "top" || item.slot === "bottom") && !settings.nudity;
+      btn.textContent = blocked ? "Remove (nudity off)" : "Remove";
+      btn.disabled = blocked;
+      btn.addEventListener("click", () => {
+        unequipSlot(wardrobe, item.slot);
+        refreshEditList();
+      });
+    } else {
+      btn.textContent = "Wear";
+      btn.addEventListener("click", () => {
+        equipItem(wardrobe, id);
+        refreshEditList();
+      });
+    }
+    row.append(name, btn);
+    wardrobeList.append(row);
+  }
+}
+
+function openEdit() {
+  editOpen = true;
+  wardrobeEl.hidden = false;
+  refreshEditList();
+}
+
+function closeEdit() {
+  editOpen = false;
+  wardrobeEl.hidden = true;
+  menu.showPause();
+}
+
+function refreshHomeStatus() {
+  homeStatus.textContent = NEED_KEYS.map((k) => `${k} ${needs[k].toFixed(0)}`).join(" · ");
+}
+
+function openHome() {
+  homeEl.hidden = false;
+  refreshHomeStatus();
+}
+
+function closeHome() {
+  homeEl.hidden = true;
+}
+
+document.getElementById("wardrobe-close").addEventListener("click", closeEdit);
+document.getElementById("home-close").addEventListener("click", closeHome);
+document.getElementById("home-nap").addEventListener("click", () => {
+  needs.energy = Math.min(100, needs.energy + 70);
+  console.log("nap: energy", needs.energy.toFixed(0));
+  refreshHomeStatus();
+});
+document.getElementById("home-bathroom").addEventListener("click", () => {
+  needs.bladder = 100;
+  console.log("bathroom: bladder emptied");
+  refreshHomeStatus();
+});
+document.getElementById("menu-help").addEventListener("click", () => {
+  helpEl.hidden = !helpEl.hidden;
+});
+
 document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
   if (dead) return;
   if (e.code === "Escape") {
+    if (editOpen) {
+      closeEdit();
+      return;
+    }
     if (work.isOpen()) {
       work.close();
     } else if (school.isOpen()) {
       school.close();
+    } else if (!homeEl.hidden) {
+      closeHome();
     } else if (shower.isOpen()) {
       shower.close();
     } else if (store.isOpen()) {
@@ -448,6 +639,7 @@ window.addEventListener("keydown", (e) => {
     else if (inShowerZone) shower.open();
     else if (inWorkZone) work.open();
     else if (inSchoolZone) school.open();
+    else if (inHomeZone) openHome();
   }
 });
 
@@ -459,6 +651,29 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize);
+let dragPrev = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!editOpen) return;
+  dragPrev = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!editOpen || !dragPrev) return;
+  orbit.yaw -= (e.clientX - dragPrev.x) * 0.005;
+  orbit.pitch = Math.min(1.2, Math.max(0.05, orbit.pitch + (e.clientY - dragPrev.y) * 0.005));
+  dragPrev = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener("pointerup", () => {
+  dragPrev = null;
+});
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (!editOpen) return;
+    e.preventDefault();
+    orbit.dist = Math.min(8, Math.max(1.5, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+  },
+  { passive: false }
+);
 resize();
 
 
@@ -518,7 +733,19 @@ function frame(now) {
       scanProximity();
     }
   }
-  if (booted && !dead && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen())
+  if (editOpen && rig) {
+    const t = rig.group.position;
+    const cp = Math.cos(orbit.pitch);
+    camera.position.set(
+      t.x + Math.sin(orbit.yaw) * cp * orbit.dist,
+      t.y + 1.2 + Math.sin(orbit.pitch) * orbit.dist,
+      t.z + Math.cos(orbit.yaw) * cp * orbit.dist
+    );
+    camera.lookAt(t.x, t.y + 1.2, t.z);
+    rig.setLocomotion("idle");
+    rig.mixer.update(dt);
+  }
+  if (booted && !dead && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen() && homeEl.hidden && !editOpen)
     controls.update(dt);
   renderer.render(scene, camera);
 
@@ -526,7 +753,7 @@ function frame(now) {
     hudTimer += dt;
     if (hudTimer > 0.2) {
       hudTimer = 0;
-      hud.update({ clock, character, needs, age: ageYearsOf(character, clock) });
+      hud.update({ clock, character, needs, age: ageYearsOf(character, clock), objective: currentObjective() });
     }
   }
 

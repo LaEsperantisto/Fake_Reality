@@ -96,6 +96,14 @@ _Avoid_: passing, kicking the bucket
 The summary shown at a Character's Death: age at death, money, partner and children.
 _Avoid_: obit (as a UI surface), death screen
 
+**Heir**:
+A Character's child who continues the lineage after the parent's Death: inherits the estate and the World.
+_Avoid_: successor (as a game term)
+
+**World Save**:
+The stored snapshot of a World: Character, clock, schedule, needs, wardrobe and relations, kept in the browser's world library.
+_Avoid_: slot, checkpoint
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement

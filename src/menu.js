@@ -12,7 +12,7 @@
 import { CATEGORIES, UNSKIPPABLE } from "./events.js";
 import { RACES, SEXES } from "./character.js";
 
-export function createMenu({ settings, defaults, onBegin, onResume, onNudity }) {
+export function createMenu({ settings, defaults, onBegin, onResume, onNudity, onSave, getWorlds, onLoadWorld, onDeleteWorld, onEditCharacter }) {
   const root = document.getElementById("menu");
   const title = document.getElementById("menu-title");
   const startBtn = document.getElementById("menu-start");
@@ -22,6 +22,9 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity }) 
   const createForm = document.getElementById("create-form");
   const raceSel = document.getElementById("create-race");
   const seedInput = document.getElementById("create-seed");
+  const saveBtn = document.getElementById("menu-save");
+  const worldsEl = document.getElementById("worlds");
+  const editBtn = document.getElementById("menu-edit");
   let mode = null;
 
   for (const race of RACES) {
@@ -93,11 +96,42 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity }) 
     onResume();
   });
 
+  saveBtn.addEventListener("click", () => onSave());
+  editBtn.addEventListener("click", () => {
+    hide();
+    onEditCharacter();
+  });
+
+  function renderWorlds() {
+    worldsEl.replaceChildren();
+    for (const w of getWorlds?.() ?? []) {
+      const row = document.createElement("div");
+      const load = document.createElement("button");
+      load.textContent = `Continue: ${w.label}`;
+      load.addEventListener("click", () => {
+        hide();
+        onLoadWorld(w.id);
+      });
+      const del = document.createElement("button");
+      del.textContent = "Delete";
+      del.addEventListener("click", () => {
+        onDeleteWorld(w.id);
+        renderWorlds();
+      });
+      row.append(load, del);
+      worldsEl.append(row);
+    }
+  }
+
   function show(next) {
     mode = next;
     title.textContent =
       next === "main" ? "FAKE REALITY" : next === "create" ? "NEW WORLD" : "PAUSED";
     startBtn.textContent = next === "create" ? "Begin" : next === "main" ? "New World" : "Resume";
+    saveBtn.hidden = next !== "pause";
+    editBtn.hidden = next !== "pause";
+    worldsEl.hidden = next !== "main";
+    renderWorlds();
     createForm.hidden = next !== "create";
     root.hidden = false;
   }

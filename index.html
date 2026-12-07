@@ -246,6 +246,10 @@
         <h1 id="menu-title">FAKE REALITY</h1>
         <button id="menu-start">New World</button>
         <button id="menu-settings">Settings</button>
+      <button id="menu-save" hidden>Save World</button>
+        <button id="menu-edit" hidden>Edit Character</button>
+        <button id="menu-help">How to play</button>
+      <div id="worlds"></div>
         <div id="create-form" hidden>
           <p>Sex</p>
           <div id="create-sex"></div>
@@ -254,6 +258,12 @@
           <p>World seed</p>
           <input id="create-seed" type="number" value="12345" min="1" />
         </div>
+      <div id="help" hidden>
+        <p class="text">WASD / arrows move; drag turns the camera; the wheel zooms.</p>
+        <p class="text">E interacts: talk, store, shower, workplace, school, home. P toggles autopilot. Esc pauses.</p>
+        <p class="text">Beacons: blue store (meals, water, clothes), cyan shower, green workplace, purple school, white home (nap, bathroom).</p>
+        <p class="text">Keep the Needs bars up, earn wages for rent, study while young. Ageing is real time; when a life ends an heir continues it.</p>
+      </div>
         <div id="settings-panel" hidden>
           <p>Halt Autopilot on (locked entries always halt):</p>
           <div id="halt-list"></div>
@@ -281,7 +291,25 @@
       <div class="panel">
         <h1>OBITUARY</h1>
         <div id="obit-body"></div>
+        <button id="obit-heir" hidden>Continue as heir</button>
         <button id="obit-menu">Return to the menu</button>
+      </div>
+    </div>
+    <div id="wardrobe" class="overlay" hidden>
+      <div class="panel">
+        <h1>EDIT CHARACTER</h1>
+        <p class="text">Drag to rotate · scroll to zoom</p>
+        <div id="wardrobe-list"></div>
+        <button id="wardrobe-close">Done (Esc)</button>
+      </div>
+    </div>
+    <div id="home" class="overlay" hidden>
+      <div class="panel">
+        <h1>HOME</h1>
+        <div id="home-status"></div>
+        <button id="home-nap">Nap (restore energy)</button>
+        <button id="home-bathroom">Bathroom (empty bladder)</button>
+        <button id="home-close">Leave (E)</button>
       </div>
     </div>
     <div id="work" class="overlay" hidden>
