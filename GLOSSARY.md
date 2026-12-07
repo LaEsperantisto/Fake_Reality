@@ -72,6 +72,10 @@ _Avoid_: test, assessment
 The running mean of a Character's lesson and exam qualities; the office-clerk job requires at least 0.70.
 _Avoid_: class average, score
 
+**Rent**:
+The weekly housing charge for an adult Character; due every seventh day and owed even into debt.
+_Avoid_: landlord fee, upkeep
+
 **Need**:
 One of the Character's maintenance drives — hunger, thirst, hygiene, energy, bladder. It decays on the World Clock and, neglected, causes effects from social penalties to health crises.
 _Avoid_: stat, meter, requirement
