@@ -18,6 +18,7 @@ exported/imported as files.
 - [Quick start](#quick-start)
 - [Controls](#controls)
 - [The city](#the-city)
+- [Buildings, hair, vehicles, phone](#buildings-hair-vehicles-phone)
 - [Time](#time)
 - [Life systems](#life-systems)
   - [Character and ageing](#character-and-ageing)
@@ -85,6 +86,7 @@ world-space:
 | Green | Workplace | Work shifts, wages |
 | Purple | School | Lessons and exams while school-aged |
 | White | Home | Nap, bathroom, sleep |
+| — | Barber | Haircut (paid), barber job |
 | — | Hospital | Healthcare visits |
 | — | Police station | Arrests, fines |
 | — | Park | Wandering, meeting NPCs |
@@ -92,6 +94,26 @@ world-space:
 NPCs live on schedules: they are at home at night, work/school by day, and in
 public places in between. You meet them in the world and build bonds through
 proximity dialogue.
+
+## Buildings, hair, vehicles, phone
+
+- **Interiors**: pressing E at a building door replaces the city with a
+  walkable interior — house (living room, bedroom, bathroom), office, school,
+  hospital, salon. **Fixtures** offer actions (bed → nap, toilet → bathroom,
+  shower, desk → work shift, chair → class or haircut). WASD moves inside,
+  doorways connect rooms, Esc leaves.
+- **Hair**: pick a hairstyle free when creating a world; change it later at
+  the barber for a fee, or work there for wages. The hairstyle is saved with
+  the world.
+- **Vehicles**: cars, buses, trucks, vans and emergency vehicles stand around
+  the city. Driving requires a driver's license — pass the quiz on the phone.
+  Run-overs are lethal, for NPCs and for you.
+- **Phone**: the phone menu lists job applications, dating apps, the nearest
+  barber and the license quiz.
+- **Body and garment meshes**: the body changes with age and sex (breast
+  development from around age 10); nudity shows simplistic groin detail and
+  real breast meshes; garments are fitted 3D shapes — skirts sit at the hip,
+  flare over the thighs, with folds.
 
 ## Time
 
@@ -280,6 +302,12 @@ src/
   scene.js           Three.js scene, rigs, beacons
   jobs.js money.js needs.js wardrobe.js shower.js social.js society.js
   store.js school.js work.js npcs.js   per-system modules
+  clothing.js         garment meshes fitted to the rig (skirts, folds)
+  body.js             age/sex body details: chest, groin meshes
+  hair.js             hairstyles, barber shop, haircut payments
+  interiors.js        walkable building interiors with rooms and fixtures
+  vehicles.js         drivable cars/buses/trucks/vans/emergency vehicles
+  phone.js            phone menu: jobs, dating, barber, license quiz
 assets/characters/    Quaternius CC0 character models (see CREDITS.md)
 vendor/three/         pinned Three.js (MIT)
 docs/adr/             architecture decision records

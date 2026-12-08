@@ -96,10 +96,6 @@ _Avoid_: passing, kicking the bucket
 The summary shown at a Character's Death: age at death, money, partner and children.
 _Avoid_: obit (as a UI surface), death screen
 
-**Heir**:
-A Character's child who continues the lineage after the parent's Death: inherits the estate and the World.
-_Avoid_: successor (as a game term)
-
 **World Save**:
 The stored snapshot of a World: Character, clock, schedule, needs, wardrobe and relations, kept in the browser's world library.
 _Avoid_: slot, checkpoint
@@ -116,6 +112,46 @@ _Avoid_: difficulty, bias settings
 A chance encounter with police on the street, ending in a fine or escalating to arrest. Its likelihood follows the **Bias Model**.
 _Avoid_: traffic stop, run-in
 
+**Interior**:
+A walkable building space shown in place of the city while the Character is inside; its Rooms connect through Doorways.
+_Avoid_: level, dungeon
+
+**Room**:
+A furnished space within an Interior; Rooms connect through Doorways.
+_Avoid_: screen, zone
+
+**Doorway**:
+An opening between two Rooms; walking through it moves the Character to the next Room.
+_Avoid_: portal, transition
+
+**Fixture**:
+An interactive object in a Room (bed, toilet, desk, styling chair) that offers an action.
+_Avoid_: prop, furniture
+
+**Garment**:
+A clothing item's worn mesh, fitted to the Character's body; Garments are static approximations of the idle pose, not skinned.
+_Avoid_: skin, texture overlay
+
+**Slot**:
+One of the equipment positions a Garment occupies; one item per Slot.
+_Avoid_: layer, slot type
+
+**Hairstyle**:
+A hair shape and colour the Character wears; chosen free at creation and paid for at a barber afterwards. Saved with the World.
+_Avoid_: hair option, hair asset
+
+**Vehicle**:
+A road vehicle (car, bus, truck, van, emergency) that a licensed Character can drive.
+_Avoid_: mount, transport
+
+**Driver's license**:
+A credential earned by passing a quiz; required to drive a Vehicle.
+_Avoid_: permit
+
+**Phone**:
+The Character's handheld menu: job listings, dating, the nearest barber and the license quiz.
+_Avoid_: UI panel, app
+
 ## Relationships
 
 - The **World Clock** schedules **Life Events** for a **Character**
@@ -129,3 +165,6 @@ _Avoid_: traffic stop, run-in
 - Neglecting a **Need** can trigger a health crisis, which is a **Major Event**
 - The **Bias Model** makes the same action land differently for a **Character** by race and sex
 - A **Police Stop** ends in a fine or escalates to a **Major Event**
+- Inside an **Interior** the **Character** walks between **Rooms** through **Doorways** and uses **Fixtures**
+- A **Hairstyle** is chosen free at creation and paid for at a barber afterwards
+- Driving a **Vehicle** requires a **Driver's license**, earned on the **Phone**
