@@ -41,7 +41,7 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
   for (const h of HAIRSTYLES) {
     const opt = document.createElement("option");
     opt.value = h.id;
-    opt.textContent = `${h.name} (${(h.priceCents / 100).toFixed(0)})`;
+    opt.textContent = h.name;
     hairSel.append(opt);
   }
   const sexBox = document.getElementById("create-sex");
