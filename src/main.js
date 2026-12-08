@@ -172,6 +172,18 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     getSex: () => character.sex,
     isExplicit: () => settings.nudity,
   });
+  workPos = { x: start + city.pitch, z: start + city.pitch };
+  work = createWork({
+    character,
+    getAge: () => ageYearsOf(character, clock),
+    getDay: dayIndex,
+  });
+  schoolPos = { x: start - city.pitch, z: start };
+  school = createSchool({
+    character,
+    getAge: () => ageYearsOf(character, clock),
+    getDay: dayIndex,
+  });
   homePos = { x: start, z: start };
   poiMarkers = new THREE.Group();
   for (const [x, z, color] of [
@@ -189,18 +201,6 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     poiMarkers.add(cone);
   }
   scene.add(poiMarkers);
-  workPos = { x: start + city.pitch, z: start + city.pitch };
-  work = createWork({
-    character,
-    getAge: () => ageYearsOf(character, clock),
-    getDay: dayIndex,
-  });
-  schoolPos = { x: start - city.pitch, z: start };
-  school = createSchool({
-    character,
-    getAge: () => ageYearsOf(character, clock),
-    getDay: dayIndex,
-  });
   // NPC residents: cloned rigs placed by their schedule each frame.
   npcs = generateNpcs({ seed, city });
   worldSeed = seed;
@@ -211,7 +211,7 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work, school };
+  window.__fr = { clock, character, needs, schedule, rig, controls, camera, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work, school };
   booted = true;
 }
 
@@ -465,6 +465,7 @@ function scanProximity() {
     hintEl.style.display = "block";
   } else if (inHomeZone) {
     hintEl.textContent = "E — home (nap, bathroom).";
+    hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
   }
@@ -652,7 +653,7 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 let dragPrev = null;
-canvas.addEventListener("pointerdown", (e) => {
+window.addEventListener("pointerdown", (e) => {
   if (!editOpen) return;
   dragPrev = { x: e.clientX, y: e.clientY };
 });
@@ -665,7 +666,7 @@ window.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerup", () => {
   dragPrev = null;
 });
-canvas.addEventListener(
+window.addEventListener(
   "wheel",
   (e) => {
     if (!editOpen) return;
