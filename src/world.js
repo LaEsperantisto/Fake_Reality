@@ -44,28 +44,58 @@ export function deserializeWorld(blob) {
   };
 }
 
-function readAll() {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
-  } catch {
-    return [];
-  }
+const DB_NAME = "fr-worlds";
+const STORE = "worlds";
+const LEGACY_KEY = "fr.worlds.v1";
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(STORE, { keyPath: "id" });
+      // One-time migration from the localStorage library.
+      try {
+        const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? "[]");
+        for (const w of legacy) req.transaction.objectStore(STORE).put(w);
+        localStorage.removeItem(LEGACY_KEY);
+      } catch {
+        /* no legacy library */
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 }
 
-export function listWorlds() {
-  return readAll();
+async function store(mode, fn) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(STORE, mode);
+    const request = fn(t.objectStore(STORE));
+    t.oncomplete = () => {
+      db.close();
+      resolve(request?.result ?? null);
+    };
+    t.onerror = () => {
+      db.close();
+      reject(t.error);
+    };
+  });
 }
 
-export function saveWorld(id, label, blob) {
-  const all = readAll().filter((w) => w.id !== id);
-  all.unshift({ id, label, savedAt: Date.now(), blob });
-  localStorage.setItem(KEY, JSON.stringify(all));
+export async function listWorlds() {
+  const all = (await store("readonly", (s) => s.getAll())) ?? [];
+  return all.sort((a, b) => b.savedAt - a.savedAt);
 }
 
-export function loadWorld(id) {
-  return readAll().find((w) => w.id === id)?.blob ?? null;
+export async function saveWorld(id, label, blob) {
+  await store("readwrite", (s) => s.put({ id, label, savedAt: Date.now(), blob }));
 }
 
-export function deleteWorld(id) {
-  localStorage.setItem(KEY, JSON.stringify(readAll().filter((w) => w.id !== id)));
+export async function loadWorld(id) {
+  return (await store("readonly", (s) => s.get(id)))?.blob ?? null;
+}
+
+export async function deleteWorld(id) {
+  await store("readwrite", (s) => s.delete(id));
 }

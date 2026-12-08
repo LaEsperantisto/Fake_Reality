@@ -118,6 +118,7 @@ const menu = createMenu({
     saveCurrentWorld();
   },
   onEditCharacter: () => openEdit(),
+  hasWorld: () => booted,
   onSave: () => saveCurrentWorld(),
   getWorlds: () => listWorlds(),
   onLoadWorld: (id) => loadFromWorld(id),
@@ -229,11 +230,11 @@ function teardownWorld() {
 function saveCurrentWorld() {
   const blob = serializeWorld({ worldSeed, character, clock, schedule, needs, wardrobe, social });
   const label = `${character.name || "Unnamed"} · age ${Math.floor(ageYearsOf(character, clock))} · ${gameDate(clock).toISOString().slice(0, 10)}`;
-  saveWorld(`w${worldSeed}`, label, blob);
+  return saveWorld(`w${worldSeed}`, label, blob).catch((e) => console.error("world save failed", e));
 }
 
 async function loadFromWorld(id) {
-  const blob = loadWorld(id);
+  const blob = await loadWorld(id);
   if (!blob) return;
   const w = deserializeWorld(blob);
   teardownWorld();
@@ -505,7 +506,7 @@ obitMenu.addEventListener("click", () => {
   obituaryEl.hidden = true;
   menu.showMain();
 });
-obitHeir.addEventListener("click", () => {
+obitHeir.addEventListener("click", async () => {
   const heir = [...character.children].sort((a, b) => a.bornDay - b.bornDay)[0];
   const estate = character.moneyCents;
   const heirBirth = clock.gameTime - (dayIndex() - heir.bornDay) * DAY_MS;
@@ -519,9 +520,46 @@ obitHeir.addEventListener("click", () => {
   Object.assign(needs, createNeeds());
   Object.assign(wardrobe, createWardrobe());
   dead = false;
-  saveCurrentWorld();
-  loadFromWorld(`w${worldSeed}`);
+  await saveCurrentWorld();
+  await loadFromWorld(`w${worldSeed}`);
 });
+// Autosave once per game day so a closed tab loses at most one day.
+let lastAutoDay = -1;
+function autosaveTick() {
+  if (!booted || dead) return;
+  const day = dayIndex();
+  if (day !== lastAutoDay) {
+    lastAutoDay = day;
+    saveCurrentWorld();
+  }
+}
+
+document.getElementById("menu-export").addEventListener("click", () => {
+  const blob = serializeWorld({ worldSeed, character, clock, schedule, needs, wardrobe, social });
+  const url = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `fake-reality-world-${worldSeed}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+document.getElementById("menu-import").addEventListener("click", () => {
+  document.getElementById("import-file").click();
+});
+document.getElementById("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const blob = JSON.parse(await file.text());
+    deserializeWorld(blob); // reject unsupported versions before storing
+    await saveWorld(`w${blob.worldSeed}`, `Imported · seed ${blob.worldSeed}`, blob);
+    menu.showMain();
+  } catch (err) {
+    console.error("import failed:", err);
+  }
+});
+
 function refreshEditList() {
   wardrobeList.replaceChildren();
   for (const id of wardrobe.owned) {
@@ -755,6 +793,7 @@ function frame(now) {
     if (hudTimer > 0.2) {
       hudTimer = 0;
       hud.update({ clock, character, needs, age: ageYearsOf(character, clock), objective: currentObjective() });
+      autosaveTick();
     }
   }
 

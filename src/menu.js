@@ -12,7 +12,7 @@
 import { CATEGORIES, UNSKIPPABLE } from "./events.js";
 import { RACES, SEXES } from "./character.js";
 
-export function createMenu({ settings, defaults, onBegin, onResume, onNudity, onSave, getWorlds, onLoadWorld, onDeleteWorld, onEditCharacter }) {
+export function createMenu({ settings, defaults, onBegin, onResume, onNudity, onSave, getWorlds, onLoadWorld, onDeleteWorld, onEditCharacter, hasWorld }) {
   const root = document.getElementById("menu");
   const title = document.getElementById("menu-title");
   const startBtn = document.getElementById("menu-start");
@@ -25,6 +25,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
   const saveBtn = document.getElementById("menu-save");
   const worldsEl = document.getElementById("worlds");
   const editBtn = document.getElementById("menu-edit");
+  const exportBtn = document.getElementById("menu-export");
+  const importBtn = document.getElementById("menu-import");
   let mode = null;
 
   for (const race of RACES) {
@@ -102,9 +104,13 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
     onEditCharacter();
   });
 
-  function renderWorlds() {
+  let renderSeq = 0;
+  async function renderWorlds() {
+    const seq = ++renderSeq;
+    const worlds = (await getWorlds?.()) ?? [];
+    if (seq !== renderSeq) return; // a newer render won the race
     worldsEl.replaceChildren();
-    for (const w of getWorlds?.() ?? []) {
+    for (const w of worlds) {
       const row = document.createElement("div");
       const load = document.createElement("button");
       load.textContent = `Continue: ${w.label}`;
@@ -114,8 +120,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
       });
       const del = document.createElement("button");
       del.textContent = "Delete";
-      del.addEventListener("click", () => {
-        onDeleteWorld(w.id);
+      del.addEventListener("click", async () => {
+        await onDeleteWorld(w.id);
         renderWorlds();
       });
       row.append(load, del);
@@ -130,6 +136,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
     startBtn.textContent = next === "create" ? "Begin" : next === "main" ? "New World" : "Resume";
     saveBtn.hidden = next !== "pause";
     editBtn.hidden = next !== "pause";
+    exportBtn.hidden = next !== "pause" || !hasWorld?.();
+    importBtn.hidden = next !== "main";
     worldsEl.hidden = next !== "main";
     renderWorlds();
     createForm.hidden = next !== "create";
