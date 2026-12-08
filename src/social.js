@@ -67,6 +67,35 @@ export function talk(social, npcId, dayIndex) {
   return { bondGain, trustGain, talksToday: rel.talksToday };
 }
 
+
+// Social actions beyond talking: flirt, compliment, fight. Flirt and
+// compliment spend a talk slot like talk(); fight always stings fully.
+export function interact(social, npcId, actionId, dayIndex) {
+  const rel = relation(social, npcId);
+  if (rel.day !== dayIndex) {
+    rel.day = dayIndex;
+    rel.talksToday = 0;
+  }
+  const f = dayFactor(rel.talksToday);
+  let trust = 0;
+  let bond = 0;
+  if (actionId === "flirt") {
+    bond = 3 * f;
+    trust = 1 * f;
+  } else if (actionId === "compliment") {
+    trust = 3 * f;
+    bond = 1 * f;
+  } else if (actionId === "fight") {
+    trust = -8;
+    bond = -5;
+  } else {
+    throw new Error(`unknown social action: ${actionId}`);
+  }
+  rel.trust = clamp(rel.trust + trust);
+  rel.bond = clamp(rel.bond + bond);
+  rel.talksToday += 1;
+  return { trust, bond, talksToday: rel.talksToday };
+}
 // Consequence hooks: move an axis without time spent together.
 export function adjustTrust(social, npcId, delta) {
   const rel = relation(social, npcId);

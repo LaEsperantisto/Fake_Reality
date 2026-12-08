@@ -235,6 +235,10 @@
       <div id="dlg-status"></div>
       <div>
         <button id="dlg-talk">Talk (E)</button>
+        <button id="dlg-flirt">Flirt</button>
+        <button id="dlg-compliment">Compliment</button>
+        <button id="dlg-fight">Pick a fight</button>
+        <button id="dlg-breakup">Break up</button>
         <button id="dlg-date">Ask to date</button>
         <button id="dlg-propose">Propose</button>
         <button id="dlg-divorce">Divorce</button>
@@ -260,6 +264,10 @@
           <select id="create-race"></select>
           <p>World seed</p>
           <input id="create-seed" type="number" value="12345" min="1" />
+          <p>Starting age</p>
+          <input id="create-age" type="number" value="0" min="0" max="80" />
+          <p>Hairstyle</p>
+          <select id="create-hair"></select>
         </div>
       <div id="help" hidden>
         <p class="text">WASD / arrows move; drag turns the camera; the wheel zooms.</p>
@@ -304,15 +312,6 @@
         <p class="text">Drag to rotate · scroll to zoom</p>
         <div id="wardrobe-list"></div>
         <button id="wardrobe-close">Done (Esc)</button>
-      </div>
-    </div>
-    <div id="home" class="overlay" hidden>
-      <div class="panel">
-        <h1>HOME</h1>
-        <div id="home-status"></div>
-        <button id="home-nap">Nap (restore energy)</button>
-        <button id="home-bathroom">Bathroom (empty bladder)</button>
-        <button id="home-close">Leave (E)</button>
       </div>
     </div>
     <div id="work" class="overlay" hidden>

@@ -119,6 +119,7 @@ export function generateNpcs({ seed, city }) {
       sex,
       race,
       kid,
+      age: kid ? 6 + Math.floor(rng() * 7) : 18 + Math.floor(rng() * 43),
       home,
       work,
       school,

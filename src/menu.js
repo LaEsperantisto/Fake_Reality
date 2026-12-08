@@ -11,6 +11,7 @@
 
 import { CATEGORIES, UNSKIPPABLE } from "./events.js";
 import { RACES, SEXES } from "./character.js";
+import { HAIRSTYLES } from "./hair.js";
 
 export function createMenu({ settings, defaults, onBegin, onResume, onNudity, onSave, getWorlds, onLoadWorld, onDeleteWorld, onEditCharacter, hasWorld }) {
   const root = document.getElementById("menu");
@@ -22,6 +23,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
   const createForm = document.getElementById("create-form");
   const raceSel = document.getElementById("create-race");
   const seedInput = document.getElementById("create-seed");
+  const ageInput = document.getElementById("create-age");
+  const hairSel = document.getElementById("create-hair");
   const saveBtn = document.getElementById("menu-save");
   const worldsEl = document.getElementById("worlds");
   const editBtn = document.getElementById("menu-edit");
@@ -34,6 +37,12 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
     opt.value = race;
     opt.textContent = race.replaceAll("_", " ");
     raceSel.append(opt);
+  }
+  for (const h of HAIRSTYLES) {
+    const opt = document.createElement("option");
+    opt.value = h.id;
+    opt.textContent = `${h.name} (${(h.priceCents / 100).toFixed(0)})`;
+    hairSel.append(opt);
   }
   const sexBox = document.getElementById("create-sex");
   for (const sex of SEXES) {
@@ -90,6 +99,8 @@ export function createMenu({ settings, defaults, onBegin, onResume, onNudity, on
         sex: createForm.querySelector('input[name="create-sex"]:checked').value,
         race: raceSel.value,
         seed: Number.parseInt(seedInput.value, 10) || 12345,
+        age: Number.parseInt(ageInput.value, 10) || 0,
+        hair: hairSel.value,
       };
       hide();
       onBegin(choice);

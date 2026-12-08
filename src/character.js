@@ -100,6 +100,8 @@ export function serialize(character) {
     children: character.children ?? [],
     pregnancy: character.pregnancy ?? null,
     lastRentDay: character.lastRentDay ?? -1,
+    hairStyle: character.hairStyle ?? null,
+    hairColor: character.hairColor ?? null,
   };
 }
 
@@ -117,5 +119,7 @@ export function deserialize(saved) {
   ch.children = saved.children ?? [];
   ch.pregnancy = saved.pregnancy ?? null;
   ch.lastRentDay = saved.lastRentDay ?? -1;
+  ch.hairStyle = saved.hairStyle ?? null;
+  ch.hairColor = saved.hairColor ?? null;
   return ch;
 }

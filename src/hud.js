@@ -55,7 +55,7 @@ export function createHud(needKeys) {
   function update({ clock, character, needs, age, objective }) {
     const date = gameDate(clock);
     const iso = date.toISOString();
-    clockLine.textContent = `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` +
+    clockLine.textContent = `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC` +
       (clock.autopilot ? "  [autopilot]" : clock.running ? "" : "  [paused]");
     lifeLine.textContent = `Age ${age.toFixed(1)}  ${money(character.moneyCents)}`;
     objLine.textContent = objective ?? "";

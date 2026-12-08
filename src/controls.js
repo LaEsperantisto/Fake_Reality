@@ -137,6 +137,7 @@ export function createThirdPersonControls({ camera, rig, city }) {
   const right = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
   const desired = new THREE.Vector3();
+  let autoTarget = null;
 
   function update(dt) {
     const f = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) -
@@ -154,6 +155,14 @@ export function createThirdPersonControls({ camera, rig, city }) {
     const move = new THREE.Vector3()
       .addScaledVector(fwd, f)
       .addScaledVector(right, s);
+    // Autopilot: walk toward the assigned target when no keys are held.
+    if (autoTarget && move.lengthSq() === 0) {
+      const dx = autoTarget.x - pos.x;
+      const dz = autoTarget.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.6) autoTarget = null;
+      else move.set(dx / d, 0, dz / d);
+    }
     const moving = move.lengthSq() > 0;
     if (moving) {
       move.normalize();
@@ -193,5 +202,15 @@ export function createThirdPersonControls({ camera, rig, city }) {
     window.removeEventListener("keyup", onKeyUp);
   }
 
-  return { update, dispose, position: pos };
+  return {
+    update,
+    dispose,
+    position: pos,
+    setAutoTarget(x, z) {
+      autoTarget = { x, z };
+    },
+    clearAutoTarget() {
+      autoTarget = null;
+    },
+  };
 }

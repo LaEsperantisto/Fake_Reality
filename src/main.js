@@ -20,7 +20,7 @@ import { generateCity } from "./city.js";
 import { createRenderer, createScene, buildCityGroup } from "./scene.js";
 import { loadCharacterAssets, createRigFromAssets, createThirdPersonControls } from "./controls.js";
 import { generateNpcs, npcPositionAt } from "./npcs.js";
-import { createSocial, relation, talk, bondStage, adjustBond } from "./social.js";
+import { createSocial, relation, talk, bondStage, adjustBond, interact } from "./social.js";
 import { dailyStopRoll, dailyIndecencyRoll } from "./society.js";
 import { createMenu } from "./menu.js";
 import { createHud } from "./hud.js";
@@ -28,12 +28,20 @@ import { createWardrobe, equipItem, unequipSlot, isNude, itemById } from "./ward
 import { createStore } from "./store.js";
 import { createShower } from "./shower.js";
 import { createWork } from "./work.js";
-import { shiftPay } from "./jobs.js";
+import { JOBS, shiftPay } from "./jobs.js";
 import { createSchool, recordGrade, isExamDay, schoolOpen } from "./school.js";
 import { chargeRent } from "./money.js";
 import { deathRoll } from "./death.js";
 import { serializeWorld, deserializeWorld, listWorlds, saveWorld, loadWorld, deleteWorld } from "./world.js";
 import { canDate, canPropose, marry, divorce, conceptionRoll, childName, childSex, PREGNANCY_DAYS } from "./family.js";
+import { createVehicles } from "./vehicles.js";
+import { createBarber, BARBER_JOB, applyHair } from "./hair.js";
+import { createPhone } from "./phone.js";
+import { applyWardrobe } from "./clothing.js";
+import { updateBodyDetails } from "./body.js";
+import { createInteriors } from "./interiors.js";
+
+if (!JOBS.some((j) => j.id === BARBER_JOB.id)) JOBS.push(BARBER_JOB);
 
 const params = new URLSearchParams(location.search);
 
@@ -73,6 +81,14 @@ let inWorkZone = false;
 let school = null;
 let schoolPos = null;
 let inSchoolZone = false;
+let barberPos = null;
+let barber = null;
+let inBarberZone = false;
+let vehicles = null;
+let phone = null;
+let autoDest = null;
+let interiors = null;
+let skinTone = "light";
 let inHomeZone = false;
 let homePos = null;
 let editOpen = false;
@@ -91,6 +107,10 @@ const dlg = {
 const dateBtn = document.getElementById("dlg-date");
 const proposeBtn = document.getElementById("dlg-propose");
 const divorceBtn = document.getElementById("dlg-divorce");
+const flirtBtn = document.getElementById("dlg-flirt");
+const complimentBtn = document.getElementById("dlg-compliment");
+const fightBtn = document.getElementById("dlg-fight");
+const breakupBtn = document.getElementById("dlg-breakup");
 const statusEl = document.getElementById("dlg-status");
 const obituaryEl = document.getElementById("obituary");
 const obitBody = document.getElementById("obit-body");
@@ -98,8 +118,6 @@ const obitMenu = document.getElementById("obit-menu");
 const obitHeir = document.getElementById("obit-heir");
 const wardrobeEl = document.getElementById("wardrobe");
 const wardrobeList = document.getElementById("wardrobe-list");
-const homeEl = document.getElementById("home");
-const homeStatus = document.getElementById("home-status");
 const helpEl = document.getElementById("help");
 const settings = defaultSettings();
 const menu = createMenu({
@@ -138,7 +156,7 @@ function resume() {
 }
 
 // Build the World for the chosen Character: city, model, controls, NPCs.
-async function bootWorld({ sex, race, seed }, loaded = null) {
+async function bootWorld({ sex, race, seed, age = 0, hair = "short" }, loaded = null) {
   city = generateCity({ seed });
   cityGroup = buildCityGroup(city);
   scene.add(cityGroup);
@@ -152,10 +170,17 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
   } else {
     character.moneyCents = 5000; // starting cash so the store is reachable before work
     seedLifeEvents(schedule, character);
+    if (age > 0) clock.gameTime = Math.round(age * 365.2425 * DAY_MS);
   }
   const modelUrl = `./assets/characters/Superhero_${sex === "male" ? "Male" : "Female"}_FullBody.gltf`;
   const assets = await loadCharacterAssets(modelUrl);
   rig = createRigFromAssets({ scene, assets, tone: RACE_SKIN[race] ?? "light" });
+  character.hairStyle ??= hair;
+  character.hairColor ??= "brown";
+  applyHair(rig.group, character.hairStyle, character.hairColor);
+  skinTone = RACE_SKIN[race] ?? "light";
+  applyWardrobe(rig.group, wardrobe.equipped, skinTone);
+  interiors = createInteriors({ scene, rig, camera, onAction: handleInteriorAction });
   // Start on a road intersection near the city centre.
   const start = Math.floor(city.blocks / 2) * city.pitch - city.road / 2;
   controls = createThirdPersonControls({ camera, rig, city });
@@ -186,6 +211,21 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     getDay: dayIndex,
   });
   homePos = { x: start, z: start };
+  barberPos = { x: start - city.pitch, z: start - city.pitch };
+  barber = createBarber({
+    character,
+    city,
+    getDay: dayIndex,
+    onPay: (cents) => {
+      if (character.moneyCents < cents) return false;
+      character.moneyCents -= cents;
+      applyHair(rig.group, barber.lastRequest.styleId, barber.lastRequest.colorId);
+      character.hairStyle = barber.lastRequest.styleId;
+      character.hairColor = barber.lastRequest.colorId;
+      return true;
+    },
+    onWage: (cents) => addMoney(character, cents),
+  });
   poiMarkers = new THREE.Group();
   for (const [x, z, color] of [
     [storePos.x, storePos.z, 0x7fb4ff],
@@ -193,6 +233,7 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     [workPos.x, workPos.z, 0x6fcf6f],
     [schoolPos.x, schoolPos.z, 0xb07fd6],
     [homePos.x, homePos.z, 0xf0f0f0],
+    [barberPos.x, barberPos.z, 0xff7fb4],
   ]) {
     const cone = new THREE.Mesh(
       new THREE.ConeGeometry(0.7, 2.2, 10),
@@ -212,7 +253,36 @@ async function bootWorld({ sex, race, seed }, loaded = null) {
     lastZ: NaN,
     yaw: 0,
   }));
-  window.__fr = { clock, character, needs, schedule, rig, controls, camera, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work, school };
+  phone = createPhone({
+    character,
+    city,
+    dayIndex,
+    getNpcs: () =>
+      npcRigs.map((n) => ({
+        id: n.npc.id,
+        name: n.npc.name,
+        sex: n.npc.sex,
+        age: n.npc.age,
+        bond: relation(social, n.npc.id).bond,
+      })),
+    getSalonPos: () => barberPos,
+    onDate: (npcId) => {
+      character.partner = npcId;
+      adjustBond(social, npcId, 10);
+    },
+    onBeacon: (x, z) => controls.setAutoTarget(x, z),
+    getPosition: () => controls.position,
+  });
+  vehicles = createVehicles({
+    scene,
+    city,
+    onRunOver: (v) => {
+      adjustStat(character, "health", -45);
+      console.log("run-over by", v.kind, "health", character.stats.health);
+      if (character.stats.health <= 0) die();
+    },
+  });
+  window.__fr = { clock, character, needs, schedule, rig, controls, camera, city, npcs, npcRigs, social, menu, settings, wardrobe, store, shower, work, school, barber, phone, vehicles, interiors };
   booted = true;
 }
 
@@ -222,6 +292,14 @@ function teardownWorld() {
   for (const n of npcRigs) scene.remove(n.group);
   if (poiMarkers) scene.remove(poiMarkers);
   poiMarkers = null;
+  barber?.close();
+  barber = null;
+  phone = null;
+  vehicles?.dispose();
+  vehicles = null;
+  interiors?.dispose();
+  interiors = null;
+  autoDest = null;
   cityGroup = null;
   rig = null;
   npcRigs = [];
@@ -309,7 +387,7 @@ function rollDaily(day) {
     });
     console.log("birth:", character.children.at(-1).name);
   }
-  if (!dead && deathRoll({ seed: worldSeed, day, age })) die();
+  if (!dead && deathRoll({ seed: worldSeed, day, age, health: character.stats.health })) die();
 }
 
 function applyPoliceStop(event) {
@@ -405,6 +483,8 @@ function refreshDialog() {
   dateBtn.hidden = !canDate(character, rel, age);
   proposeBtn.hidden = !canPropose(character, age);
   divorceBtn.hidden = !character.spouse;
+  flirtBtn.hidden = age < 18;
+  breakupBtn.hidden = character.partner !== dialogNpc.id;
   statusEl.textContent = familyStatus();
 }
 
@@ -446,6 +526,9 @@ function scanProximity() {
   inSchoolZone =
     schoolPos !== null &&
     Math.hypot(schoolPos.x - controls.position.x, schoolPos.z - controls.position.z) < 3;
+  inBarberZone =
+    barberPos !== null &&
+    Math.hypot(barberPos.x - controls.position.x, barberPos.z - controls.position.z) < 3;
   inHomeZone =
     homePos !== null &&
     Math.hypot(homePos.x - controls.position.x, homePos.z - controls.position.z) < 3;
@@ -464,8 +547,11 @@ function scanProximity() {
   } else if (inSchoolZone) {
     hintEl.textContent = "E — school";
     hintEl.style.display = "block";
+  } else if (inBarberZone) {
+    hintEl.textContent = "E — barber shop";
+    hintEl.style.display = "block";
   } else if (inHomeZone) {
-    hintEl.textContent = "E — home (nap, bathroom).";
+    hintEl.textContent = "E — enter house";
     hintEl.style.display = "block";
   } else {
     hintEl.style.display = "none";
@@ -480,6 +566,31 @@ document.getElementById("dlg-talk").addEventListener("click", () => {
     "talk:", dialogNpc.name, JSON.stringify(result),
     JSON.stringify(relation(social, dialogNpc.id))
   );
+});
+flirtBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  const result = interact(social, dialogNpc.id, "flirt", dayIndex());
+  refreshDialog();
+  console.log("flirt:", dialogNpc.name, JSON.stringify(result));
+});
+complimentBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  const result = interact(social, dialogNpc.id, "compliment", dayIndex());
+  refreshDialog();
+  console.log("compliment:", dialogNpc.name, JSON.stringify(result));
+});
+fightBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  const result = interact(social, dialogNpc.id, "fight", dayIndex());
+  refreshDialog();
+  console.log("fight:", dialogNpc.name, JSON.stringify(result));
+});
+breakupBtn.addEventListener("click", () => {
+  if (!dialogNpc) return;
+  character.partner = null;
+  adjustBond(social, dialogNpc.id, -15);
+  console.log("breakup:", dialogNpc.name);
+  closeDialog();
 });
 dateBtn.addEventListener("click", () => {
   if (!dialogNpc) return;
@@ -601,31 +712,21 @@ function closeEdit() {
   menu.showPause();
 }
 
-function refreshHomeStatus() {
-  homeStatus.textContent = NEED_KEYS.map((k) => `${k} ${needs[k].toFixed(0)}`).join(" · ");
+// Fixture actions inside a building interior (bed, toilet, desk, …).
+function handleInteriorAction(id) {
+  if (work.isOpen() || school.isOpen() || barber.isOpen() || shower.isOpen()) return;
+  if (id === "nap") {
+    needs.energy = Math.min(100, needs.energy + 70);
+    console.log("nap: energy", needs.energy.toFixed(0));
+  } else if (id === "bathroom") {
+    needs.bladder = 100;
+    console.log("bathroom: bladder emptied");
+  } else if (id === "shower") shower.open();
+  else if (id === "work") work.open();
+  else if (id === "class") school.open();
+  else if (id === "cut") barber.open();
 }
-
-function openHome() {
-  homeEl.hidden = false;
-  refreshHomeStatus();
-}
-
-function closeHome() {
-  homeEl.hidden = true;
-}
-
 document.getElementById("wardrobe-close").addEventListener("click", closeEdit);
-document.getElementById("home-close").addEventListener("click", closeHome);
-document.getElementById("home-nap").addEventListener("click", () => {
-  needs.energy = Math.min(100, needs.energy + 70);
-  console.log("nap: energy", needs.energy.toFixed(0));
-  refreshHomeStatus();
-});
-document.getElementById("home-bathroom").addEventListener("click", () => {
-  needs.bladder = 100;
-  console.log("bathroom: bladder emptied");
-  refreshHomeStatus();
-});
 document.getElementById("menu-help").addEventListener("click", () => {
   helpEl.hidden = !helpEl.hidden;
 });
@@ -634,17 +735,29 @@ document.getElementById("dlg-close").addEventListener("click", closeDialog);
 
 window.addEventListener("keydown", (e) => {
   if (dead) return;
+  if (e.code === "Tab") {
+    if (booted && !menu.isOpen()) {
+      e.preventDefault();
+      phone?.toggle();
+    }
+    return;
+  }
+  if (phone?.isOpen()) return;
   if (e.code === "Escape") {
     if (editOpen) {
       closeEdit();
+      return;
+    }
+    if (barber?.isOpen()) {
+      if (!barber.workShiftOpen()) barber.close();
       return;
     }
     if (work.isOpen()) {
       work.close();
     } else if (school.isOpen()) {
       school.close();
-    } else if (!homeEl.hidden) {
-      closeHome();
+    } else if (interiors?.isOpen()) {
+      interiors.close();
     } else if (shower.isOpen()) {
       shower.close();
     } else if (store.isOpen()) {
@@ -660,8 +773,26 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (menu.isOpen() || !booted) return;
-  if (e.code === "KeyP") setAutopilot(clock, !clock.autopilot);
+  if (e.code === "KeyP") {
+    setAutopilot(clock, !clock.autopilot);
+    if (!clock.autopilot) {
+      autoDest = null;
+      controls.clearAutoTarget();
+    }
+  }
   if (e.code === "KeyE") {
+    if (interiors?.isOpen()) return;
+    if (barber?.isOpen()) {
+      if (!barber.workShiftOpen()) barber.close();
+      return;
+    }
+    if (vehicles?.isDriving()) {
+      vehicles.exitVehicle();
+      return;
+    }
+    if (vehicles && !vehicles.isDriving() && !character.license) {
+      console.log("no driving license: take the test in the phone (Tab → License)");
+    } else if (vehicles?.enterNearest(controls.position)) return;
     if (work.isOpen()) {
       if (!work.isShiftOpen()) work.close();
       return; // the shift minigame consumes E itself
@@ -676,9 +807,12 @@ window.addEventListener("keydown", (e) => {
     else if (nearNpc) openDialog(nearNpc);
     else if (inStoreZone) store.open();
     else if (inShowerZone) shower.open();
-    else if (inWorkZone) work.open();
-    else if (inSchoolZone) school.open();
-    else if (inHomeZone) openHome();
+    else if (inWorkZone) {
+      interiors.open(character.job?.id === BARBER_JOB.id ? "salon" : "office");
+    }
+    else if (inSchoolZone) interiors.open("school");
+    else if (inBarberZone) interiors.open("salon");
+    else if (inHomeZone) interiors.open("house");
   }
 });
 
@@ -741,6 +875,14 @@ function updateNpcs(dt) {
   }
 }
 let last = performance.now();
+// Where autopilot walks the Character: unpaid shift, then school, then home.
+function autopilotDestination(day) {
+  if (character.job && character.job.lastWorkedDay !== day) return workPos;
+  const age = ageYearsOf(character, clock);
+  if (schoolOpen(age, day) && character.school?.lastDay !== day) return schoolPos;
+  return homePos;
+}
+
 function frame(now) {
   const dtMs = now - last;
   last = now;
@@ -764,6 +906,16 @@ function frame(now) {
         if (isMajorEvent(event, settings)) haltAutopilot(clock);
       }
     }
+    if (clock.autopilot) {
+      const dest = autopilotDestination(day);
+      if (autoDest !== dest) {
+        autoDest = dest;
+        controls.setAutoTarget(dest.x, dest.z);
+      }
+    } else if (autoDest) {
+      autoDest = null;
+      controls.clearAutoTarget();
+    }
 
     updateNpcs(dt);
     proxTimer += dt;
@@ -784,7 +936,44 @@ function frame(now) {
     rig.setLocomotion("idle");
     rig.mixer.update(dt);
   }
-  if (booted && !dead && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen() && homeEl.hidden && !editOpen)
+  if (booted && rig && !dead) {
+    applyWardrobe(rig.group, wardrobe.equipped, skinTone);
+    updateBodyDetails(rig.group, {
+      sex: character.sex,
+      ageYears: ageYearsOf(character, clock),
+      nude: isNude(wardrobe),
+      tone: skinTone,
+    });
+  }
+  if (booted && !dead) {
+    if (interiors?.isOpen()) {
+      if (cityGroup) cityGroup.visible = false;
+      interiors.update(dt);
+      const act = interiors.actionAt(controls.position);
+      hintEl.textContent = `${interiors.roomLabel()} — ${act ? `E: ${act.label}` : "Esc: leave"} · WASD to move`;
+      hintEl.style.display = "block";
+    } else if (cityGroup) {
+      cityGroup.visible = true;
+    }
+  }
+  if (booted && !dead) {
+    vehicles?.update(dt, {
+      position: controls.position,
+      onFoot: !vehicles.isDriving(),
+    });
+    barber?.update(dt);
+    if (vehicles.isDriving()) {
+      rig.group.visible = false;
+      const v = vehicles.drivingVehicle();
+      const fx = Math.sin(v.heading);
+      const fz = Math.cos(v.heading);
+      camera.position.set(v.x - fx * 9, 5.5, v.z - fz * 9);
+      camera.lookAt(v.x, 1.6, v.z);
+    } else if (rig) {
+      rig.group.visible = true;
+    }
+  }
+  if (booted && !dead && !dialogNpc && !uiOpen && !store.isOpen() && !shower.isOpen() && !work.isOpen() && !school.isOpen() && !editOpen && !interiors?.isOpen() && !vehicles.isDriving() && !phone?.isOpen() && !barber?.isOpen())
     controls.update(dt);
   renderer.render(scene, camera);
 

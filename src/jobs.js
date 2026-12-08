@@ -31,6 +31,7 @@ export function applyJob(character, id, day) {
 // the job so a day only pays once. Returns the cents paid.
 export function shiftPay(character, quality, day) {
   const job = jobById(character.job.id);
+  if (!job.wageCentsPerHour || !job.shiftHours) return 0; // e.g. barber pays per customer via the salon
   character.job.lastWorkedDay = day;
   character.job.shiftsWorked += 1;
   const cents = Math.round(
